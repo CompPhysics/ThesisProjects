@@ -1,0 +1,423 @@
+\documentclass[12pt,a4paper]{article}
+\usepackage{amsmath,amsfonts,amssymb}
+\usepackage{graphicx}
+\usepackage{hyperref}
+\usepackage{enumitem}
+\usepackage{geometry}
+\usepackage{xcolor}
+\geometry{margin=2.5cm}
+\emergencystretch=2em
+
+% Points that are guesses and must be checked by the supervisors are
+% printed in red with \guess{...}.  To remove the marks in the final
+% version, replace the definition below by \newcommand{\guess}[1]{#1}.
+\newcommand{\guess}[1]{\textcolor{red}{#1}}
+
+\begin{document}
+
+\begin{center}
+    {\Large \textbf{PhD Thesis Project in Quantum Information Science and Technology}}\\[0.3cm]
+    {\large \textbf{Entangled Few-Electron Quantum Sensors for Particle Physics: Electrons on Helium and Semiconductor Quantum Dots, Optimized with Reinforcement Learning}}\\[0.2cm]
+    \vspace{0.3cm}
+    {Duration: Three Years (180 ECTS, \guess{including a 30 ECTS training component})}\\[0.2cm]
+    {Candidate: \textit{NN}. Supervisor(s): \textit{Morten Hjorth-Jensen}, Department of Physics, University of Oslo; \guess{co-supervisor(s): NN}}
+\end{center}
+
+\vspace{1cm}
+
+\section*{1. Introduction}
+
+Quantum sensors use superposition and entanglement to measure weak
+fields and small energy deposits with a precision that classical
+devices cannot reach.  Particle physics has started to explore them
+systematically, in Europe through CERN's DRD5 collaboration on quantum
+sensors for fundamental physics~[1].  Possible targets include light
+and ultralight dark matter, hidden-sector particles, millicharged
+particles, and permanent electric dipole moments, all of which give
+signals far below the thresholds of conventional detectors~[1--3].
+
+Electrons trapped above the surface of superfluid helium are a clean
+and highly controllable platform for such sensors: there is no host
+lattice, very little charge noise and no nuclear spins, and
+single-electron trapping, control and readout have been demonstrated
+experimentally~[4--8].  Two electrons in an electrostatic double well
+form the helium analogue of a semiconductor double quantum dot~[9,10].
+Their low-energy states are a spin singlet and a spin triplet with one
+electron in each well, separated by a tunable exchange splitting
+$\Delta_{ST}$.  The singlet is insensitive to a uniform magnetic field
+but is rotated into the triplet by a field \emph{difference} between
+the wells, so that an entangled pair is a natural differential sensor.
+We have recently proposed such a sensor for particle-physics
+applications within DRD5~[11], made a first reinforcement-learning
+(RL) optimization of the trap~[11], and shown how the correlated
+two-electron structure determines its decoherence~[12].  In parallel,
+the multi-configuration time-dependent Hartree--Fock (MCTDH(F)) method
+has been developed in the group for registers of up to four
+wells~[7,13].
+
+This PhD project extends the two-electron sensor, studied at the level
+of an MSc thesis in the group~\guess{[14]}, in three directions:
+\begin{itemize}
+  \item[\textbf{WP1.}] \textbf{From two to several electrons.}  Three
+  and four electrons in linear and two-dimensional arrays of wells,
+  where several inequivalent classes of multipartite entanglement
+  (GHZ, W, Dicke and cluster states) exist, and where the quantum
+  Fisher information (QFI) can approach the Heisenberg limit for some
+  signals and remain at the standard quantum limit for others.
+  \item[\textbf{WP2.}] \textbf{From helium to semiconductor quantum
+  dots.}  The same many-body, open-system and RL framework applied to
+  gate-defined double and triple dots in silicon and GaAs~[9,10], for
+  a quantitative comparison of the two platforms as sensors.
+  \item[\textbf{WP3.}] \textbf{From a field gradient to
+  particle-physics signals.}  Models of the signals of
+  Refs.~[1--3,11]: static and oscillating field gradients (ultralight
+  dark matter), short transients (passing charged or millicharged
+  particles, hidden-sector bosons) and small energy deposits, with
+  optimized protocols and sensitivity estimates.
+\end{itemize}
+Year~1 consolidates the two-electron sensor (Objective~1).
+Reinforcement learning is used throughout to design the traps, the
+control pulses and the complete prepare--sense--read sequence, and
+the results are always checked against the full many-body solvers.
+The project is carried out in collaboration with the
+electrons-on-helium experiment at Michigan State
+University~\guess{(J.~Pollanen)}, with the open-system theory
+collaborators of Ref.~[12], and with the particle-physics group at
+UiO~\guess{(H.~Sandaker)} and DRD5.
+
+\section*{2. Physical System and Scientific Motivation}
+
+\textbf{The two-electron sensor.}  The electrons are described by
+(units $\hbar^2/2m=1$)
+\[
+  \hat H_S=\sum_{i=1}^{N}\Bigl(-\nabla_i^2+v(\boldsymbol r_i;\boldsymbol V)\Bigr)
+  +\sum_{i<j}\frac{\kappa}{\sqrt{|\boldsymbol r_i-\boldsymbol r_j|^2+\epsilon^2}},
+\]
+with $N=2$ and a confining potential $v$ set by the electrode voltages
+$\boldsymbol V$ (barrier, separation and tilt in a model trap).  The
+six lowest states of the double well are the singlet $|S\rangle$, the
+triplet $|T_{0,\pm}\rangle$ and two charge-transfer singlets.  A
+field gradient enters as $H_B=h_\delta(S^z_L-S^z_R)$ and couples
+$|S\rangle$ to $|T_0\rangle$.  The environment is described by a
+Lindblad equation,
+\[
+  \frac{d\rho}{dt}=-i\bigl[H_S+H_B,\rho\bigr]
+  +\sum_{\alpha,\omega}\gamma_\alpha(\omega)
+  \Bigl(A_\alpha(\omega)\rho A_\alpha^\dagger(\omega)
+  -\tfrac12\bigl\{A_\alpha^\dagger(\omega)A_\alpha(\omega),\rho\bigr\}\Bigr),
+\]
+with magnetic ($S^z_L-S^z_R$) and electric ($n_L-n_R$) noise, and
+checked against numerically exact finite-bath dynamics~[12].  The
+figures of merit are the accessible entanglement
+$\mathcal E=p_{11}C(\varrho/p_{11})$ of the one-electron-per-well
+sector, the decoherence times $T_1$, $T_2^*$ and the disentanglement
+time, and the QFI $F_Q$ for $h_\delta$, which bounds the precision of
+any measurement through the quantum Cram\'er--Rao bound~[15,16].  For
+vanishing exchange and no noise the pair reaches
+$F_Q=4\mathcal M_{ge}^2t^2$, twice the value of two independent spins.
+Exchange, charge admixture and decoherence compete, and the most
+entangled configuration is not in general the best sensor~[16,17].
+
+\textbf{More than two electrons (WP1).}  With $N=3$ or $4$ electrons
+in $N$ wells the low-energy physics is that of a Heisenberg or Hubbard
+chain or plaquette with exchange couplings $J_{ij}(\boldsymbol V)$
+that the voltages control, plus charge-transfer states and the
+corrections that the full Coulomb problem adds.  The entanglement is
+no longer described by one number: states of the GHZ, W, Dicke and
+cluster classes cannot be transformed into each other by local
+operations~[18], and their usefulness depends on the signal.  For a
+signal $H_\phi=\phi\sum_i c_i S^z_i$ the QFI of a pure state is
+$F_Q=4\,\mathrm{Var}(\sum_i c_iS^z_i)$.  A GHZ state reaches $F_Q\propto
+N^2$ (the Heisenberg limit) for a uniform field ($c_i=1$), whereas
+singlet-type and other states with total spin zero are immune to
+uniform fields and are sensitive to gradients and higher multipole
+patterns of the field.  The QFI also certifies how many particles are
+entangled~[19].  Both the preparation of these states in a real trap
+and their decoherence are open questions, and they are the focus of
+WP1.  The many-body problem is solved with configuration interaction
+for model traps and with the MCTDH(F) codes of the group~[7,13] for
+device potentials, including the time-dependent control fields.
+
+\textbf{Semiconductor quantum dots (WP2).}  Gate-defined quantum dots
+in Si/SiGe, Si-MOS and GaAs host the same singlet--triplet physics and
+have been operated as spin qubits and as charge and spin sensors for
+two decades~[9,10].  Compared with helium they have a larger effective
+mass correction, valley states in silicon, spin--orbit coupling, a
+nuclear-spin bath in GaAs, and charge noise with a $1/f$ spectrum, but
+also mature fabrication, multi-dot arrays and fast readout.  The
+effective-mass Hamiltonian has the same form as $\hat H_S$ with
+material parameters (effective mass $m^*$, dielectric constant,
+Zeeman and valley terms), so the codes of WP1 can be reused.
+Semiconductor and colloidal quantum dots have also been proposed
+directly as targets for dark-matter detection~[20].  A quantitative,
+noise-aware comparison of the two platforms as entangled sensors does
+not exist and is a goal of WP2.
+
+\textbf{Particle-physics signals (WP3).}  The signals of interest
+differ in their spatial and temporal structure~[1--3,11]:
+(i) static field gradients and electric dipole moments;
+(ii) slowly oscillating fields, as from axion-like ultralight dark
+matter, which act as a time-dependent Zeeman term
+$h(t)=h_0\cos(m_at+\varphi)$ and call for dynamical-decoupling and
+Ramsey-type protocols matched to the frequency;
+(iii) short local transients from passing charged, millicharged or
+hidden-sector particles, which kick one electron or one well and
+destroy the entanglement~[3]; and
+(iv) small energy deposits that excite the motional states of the
+electrons.  For each class the questions are which entangled state,
+which protocol and which array geometry give the largest Fisher
+information per unit time, how a common-mode background is rejected,
+and how the sensitivity compares with existing limits.
+
+\textbf{Research questions.}
+\begin{enumerate}
+  \item Which trap configurations and control protocols, found by RL,
+  maximize the useful entanglement and the sensitivity of the
+  two-electron sensor when decoherence, preparation and readout are
+  included, and when does the entangled pair beat independent spins?
+  \item Which multipartite entangled states can be prepared in three-
+  and four-electron arrays on helium, how fast do they decohere, and
+  how does the QFI scale with $N$ for gradient and uniform signals?
+  \item How do semiconductor quantum dots and electrons on helium
+  compare as entangled sensors, for the same signals and with their
+  realistic noise?
+  \item For which particle-physics signals do entangled few-electron
+  sensors offer a real advantage, with which protocols and geometries,
+  and what sensitivities can be projected for realistic devices?
+\end{enumerate}
+
+\section*{3. Objectives of the Thesis}
+
+\subsection*{Objective 1: The two-electron sensor (Year~1)}
+\begin{itemize}
+  \item Study electrons on helium and quantum dots, CI and MCTDH(F),
+  open quantum systems, entanglement measures, quantum parameter
+  estimation and RL.
+  \item Reproduce the reference results of Refs.~[11,12] with the
+  existing Python codes (sine-DVR, spin-adapted CI, Lindblad and
+  finite-bath solvers) and the RL optimization of the device trap.
+  \item Optimize, with RL (PPO, SAC~[21,22]) and gradient-based
+  control (GRAPE~[23]) as benchmark, the trap and the complete
+  prepare--sense--read sequence with the information per cycle
+  $\max_tF(t)/(t+t_0)$ as reward, and determine when the entangled
+  pair beats two independent spins under the same noise.
+  \item \textbf{Article~1:} noise-aware RL optimization of the
+  two-electron sensor on helium.
+\end{itemize}
+
+\subsection*{Objective 2: Multi-electron entangled sensors (WP1, Years~1.5--2.5)}
+\begin{itemize}
+  \item Extend the CI and open-system codes to three and four
+  electrons in linear and square arrays; derive and validate effective
+  spin models with voltage-dependent $J_{ij}(\boldsymbol V)$.
+  \item Characterize the accessible multipartite entanglement with
+  several measures (QFI, genuine multipartite entanglement, geometric
+  measure, three-tangle) and with the charge-sector projection
+  generalized from the two-electron case.
+  \item Use RL, with MCTDH(F) for verification, to find static
+  configurations and pulse sequences that prepare GHZ, W, Dicke and
+  cluster-type states, and study their decoherence under correlated
+  and uncorrelated noise.
+  \item Compute the QFI and the classical Fisher information of
+  realistic readouts for uniform fields, gradients and higher
+  multipoles, as functions of $N$ and of the noise.
+  \item \textbf{Article~2:} multipartite entanglement and sensing with
+  three and four electrons on helium.
+\end{itemize}
+
+\subsection*{Objective 3: Semiconductor quantum dots (WP2, Years~2--2.5)}
+\begin{itemize}
+  \item Adapt the solvers to the effective-mass Hamiltonian of
+  Si/SiGe and GaAs double and triple dots, including valley splitting
+  (Si), spin--orbit coupling, hyperfine interaction (GaAs) and $1/f$
+  charge noise.
+  \item Repeat the RL optimization of Objectives~1 and~2 for the
+  semiconductor devices, and compare the two platforms in
+  entanglement, coherence, information per cycle and scalability.
+  \item \textbf{Article~3:} electrons on helium and semiconductor
+  quantum dots as entangled sensors, a comparison.
+\end{itemize}
+
+\subsection*{Objective 4: Particle-physics signals and sensitivity (WP3, Years~2.5--3)}
+\begin{itemize}
+  \item Build signal models for the classes (i)--(iv) of Section~2,
+  with the help of the DRD5 and UiO particle-physics collaborators.
+  \item Design protocols for each class: Ramsey and differential
+  readout for static signals, dynamical decoupling and frequency
+  scans for oscillating signals, continuous monitoring and
+  entanglement-loss triggers for transients; optimize them with
+  noise-aware RL and Bayesian adaptive estimation~[24].
+  \item Study sensor arrays and networks of entangled pairs for
+  background rejection and correlated detection.
+  \item Project sensitivities for realistic devices and compare with
+  existing limits.
+  \item \textbf{Article~4 (possibly with collaborators):} entangled
+  few-electron sensors for particle-physics signals.
+\end{itemize}
+
+\subsection*{Objective 5: Possible extensions}
+\begin{itemize}
+  \item Non-Markovian environments (chain mapping, TEMPO~[25]) and
+  noise spectra derived from the electrode geometry.
+  \item Parametric matrix models~[26] or neural-network surrogates of
+  the many-body reward to speed up the RL training.
+  \item Coupling to microwave resonators for readout and for
+  photon-mediated coupling of distant pairs~[8].
+  \item Larger arrays with tensor-network methods.
+\end{itemize}
+
+\section*{4. Methods and Tools}
+
+\begin{itemize}
+  \item \textbf{Many-body structure and dynamics:} the existing Python
+  codes and notebooks of Refs.~[11,12] (sine-DVR, CI, Lindblad,
+  finite-bath dynamics), extended to $N>2$ in an object-oriented
+  Python/C++ code; the MCTDH(F) codes of the group~[7,13] for device
+  potentials and time-dependent controls.
+  \item \textbf{Reinforcement learning and control:} PyTorch or JAX
+  with Gymnasium-type environments (PPO, SAC), GRAPE-type optimal
+  control, Bayesian optimization.
+  \item \textbf{Quantum estimation:} QFI and classical Fisher
+  information for pure and mixed states, Bayesian estimation.
+  \item \textbf{Computing:} \guess{Sigma2/NRIS national HPC resources}
+  for the MCTDH(F) runs and RL training.
+  \item \textbf{Training component:} \guess{FYS9480 (many-body
+  physics), FYS5429/9429 (advanced machine learning for the physical
+  sciences), FYS5419 (quantum computing and quantum machine learning),
+  FYS4110/9110 (advanced quantum mechanics), and the mandatory courses
+  in research ethics and philosophy of science.}
+\end{itemize}
+All codes and data will be made public, with Jupyter notebooks and a
+Jupyter book that document the methods and reproduce the results of
+the thesis.
+
+\section*{5. Work Plan and Milestones (Three-Year Timeline)}
+
+\subsection*{Year 1: The two-electron sensor}
+
+\textbf{Months 1--6 (H1): Background and reproduction}
+\begin{itemize}
+  \item Literature study; first PhD courses; tutorial notebooks;
+  reproduction of the spectrum, decoherence and RL results of
+  Refs.~[11,12].
+  \item Final project plan submitted to the faculty
+  \guess{(within the first six months)}.
+\end{itemize}
+\textbf{Milestone M1:} Reproduced reference results and approved
+project plan.
+
+\bigskip
+
+\textbf{Months 7--12 (H2): Noise-aware optimization}
+\begin{itemize}
+  \item RL and GRAPE optimization of the full sensing sequence with
+  decoherence; comparison with independent spins.
+  \item Extension of the CI code to three electrons; first effective
+  spin models.
+\end{itemize}
+\textbf{Milestone M2 (end of Year~1):} Article~1 drafted; first
+conference presentation; annual progress report.
+
+\subsection*{Year 2: More electrons and semiconductor dots}
+
+\textbf{Months 13--18 (H3): Three and four electrons}
+\begin{itemize}
+  \item Submission of Article~1.
+  \item Three- and four-electron arrays; multipartite entanglement
+  measures; RL preparation of GHZ, W and cluster-type states, verified
+  with MCTDH(F).
+\end{itemize}
+\textbf{Milestone M3:} Article~1 submitted; working multi-electron
+sensor model with verified state preparation.
+
+\bigskip
+
+\textbf{Months 19--24 (H4): Decoherence, scaling and quantum dots}
+\begin{itemize}
+  \item Decoherence and QFI scaling of the multi-electron states;
+  draft of Article~2.
+  \item Effective-mass models of Si and GaAs double dots in the same
+  framework.
+  \item \guess{Research stay of three to six months at Michigan State
+  University (electrons-on-helium experiment) or at CERN/DRD5.}
+\end{itemize}
+\textbf{Milestone M4 (end of Year~2):} Article~2 submitted; midway
+evaluation passed; training component completed.
+
+\subsection*{Year 3: Platform comparison, particle-physics signals and thesis}
+
+\textbf{Months 25--30 (H5): Platform comparison and signal models}
+\begin{itemize}
+  \item RL optimization and noise analysis for semiconductor dots;
+  submission of Article~3.
+  \item Signal models and protocols for static, oscillating and
+  transient signals.
+\end{itemize}
+\textbf{Milestone M5:} Article~3 submitted; signal models and first
+sensitivity estimates.
+
+\bigskip
+
+\textbf{Months 31--36 (H6): Sensitivity projections and thesis}
+\begin{itemize}
+  \item Sensor arrays, background rejection and sensitivity
+  projections; Article~4.
+  \item Introductory chapters of the article-based thesis; final
+  release of codes, notebooks and Jupyter book.
+\end{itemize}
+\textbf{Milestone M6 (end of Year~3):} Thesis submitted; Article~4
+submitted or in preparation.
+
+\section*{6. Expected Outcomes}
+
+\begin{itemize}
+  \item An open, documented framework (many-body and open-system
+  solvers with RL environments) for the design and control of
+  few-electron quantum sensors on helium and in semiconductor quantum
+  dots.
+  \item Optimized traps and protocols for two-electron sensors, with a
+  clear answer to when entanglement gives an advantage under realistic
+  noise.
+  \item The first many-body study of the preparation, decoherence and
+  metrological usefulness of multipartite entangled states of three
+  and four electrons on helium.
+  \item A quantitative comparison of electrons on helium and
+  semiconductor quantum dots as entangled sensors.
+  \item Protocols and sensitivity projections for particle-physics
+  signals, as input to DRD5 and to future experiments.
+  \item Three to four articles in international journals, conference
+  presentations, and an article-based PhD thesis.
+\end{itemize}
+
+\section*{7. References}
+
+\begin{enumerate}
+    \item DRD5 Collaboration, \textit{Detector R\&D on quantum sensors for fundamental physics}, CERN; see \url{https://drd5.web.cern.ch} and the DRD5 input to the European Strategy for Particle Physics (2025).
+    \item C.~L.~Degen, F.~Reinhard and P.~Cappellaro, \textit{Quantum sensing}, Rev.\ Mod.\ Phys.\ \textbf{89}, 035002 (2017).
+    \item D.~Carney, H.~H\"affner, D.~C.~Moore and J.~M.~Taylor, \textit{Trapped electrons and ions as particle detectors}, \guess{Phys.\ Rev.\ Lett.\ \textbf{127}, 061804 (2021)}, arXiv:2104.05737.
+    \item P.~M.~Platzman and M.~I.~Dykman, \textit{Quantum Computing with Electrons Floating on Liquid Helium}, Science \textbf{284}, 1967 (1999); S.~A.~Lyon, \textit{Spin-based quantum computing using electrons on liquid helium}, Phys.\ Rev.\ A \textbf{74}, 052338 (2006).
+    \item M.~I.~Dykman and J.~Pollanen, \textit{Electrons in Quantum Dots on Helium: From Charge Qubits to Synthetic Color Centers}, Entropy \textbf{27} (2025).
+    \item N.~R.~Beysengulov \textit{et al.}, \textit{Coulomb Interaction-Driven Entanglement of Electrons on Helium}, PRX Quantum \textbf{5}, 030324 (2024).
+    \item O.~Leinonen \textit{et al.}, \textit{Design and dynamics of two-qubit gates with motional states of electrons on helium}, Phys.\ Rev.\ A \textbf{113}, 032624 (2026).
+    \item K.~E.~Castoria \textit{et al.}, \textit{Sensing and Control of Single Trapped Electrons above 1 K}, Phys.\ Rev.\ X \textbf{15}, 041002 (2025); G.~Koolstra \textit{et al.}, \textit{Strong coupling of a microwave photon to an electron on helium}, Nat.\ Phys.\ (2026).
+    \item J.~R.~Petta \textit{et al.}, \textit{Coherent Manipulation of Coupled Electron Spins in Semiconductor Quantum Dots}, Science \textbf{309}, 2180 (2005).
+    \item G.~Burkard, T.~D.~Ladd, A.~Pan, J.~M.~Nichol and J.~R.~Petta, \textit{Semiconductor spin qubits}, Rev.\ Mod.\ Phys.\ \textbf{95}, 025003 (2023).
+    \item M.~E.~Perruzza, N.~R.~Beysengulov, S.~D.~Bilek, A.~Y.~M.~C.~Camper, J.~B.~Flaten, M.~Hjorth-Jensen, G.~F.~Lange, O.~Leinonen, J.~Malamant, F.~P.~Massel, J.~Pollanen, H.~Sandaker, Z.~J.~Stewart, V.~Svensson and J.~D.~Weidman, \textit{Electrons on Helium and Entangled Quantum Sensors for Particle Physics}, arXiv:2606.31910 (2026).
+    \item J.~D.~\'Alvarez-Cuartas, N.~R.~Beysengulov, M.~Hjorth-Jensen, G.~F.~Lange, F.~P.~Massel, J.~Pollanen and J.~H.~Reina, \textit{Controlled open-system descriptions of two interacting electrons in a double-well trap}, in preparation (2026).
+    \item O.~Leinonen, \textit{MCTDHF for simulations of multi-qubit systems}, in preparation; A.~U.~J.~Lode, C.~L\'ev\^eque, L.~B.~Madsen, A.~I.~Streltsov and O.~E.~Alon, \textit{Colloquium: Multiconfigurational time-dependent Hartree approaches for indistinguishable particles}, Rev.\ Mod.\ Phys.\ \textbf{92}, 011001 (2020).
+    \item \guess{MSc project in the group: \textit{Reinforcement learning for entangled two-electron quantum sensors}, University of Oslo (2027).}
+    \item S.~L.~Braunstein and C.~M.~Caves, \textit{Statistical distance and the geometry of quantum states}, Phys.\ Rev.\ Lett.\ \textbf{72}, 3439 (1994); M.~G.~A.~Paris, \textit{Quantum estimation for quantum technology}, Int.\ J.\ Quantum Inf.\ \textbf{7}, 125 (2009).
+    \item S.~F.~Huelga \textit{et al.}, \textit{Improvement of Frequency Standards with Quantum Entanglement}, Phys.\ Rev.\ Lett.\ \textbf{79}, 3865 (1997); B.~M.~Escher, R.~L.~de Matos Filho and L.~Davidovich, \textit{General framework for estimating the ultimate precision limit in noisy quantum-enhanced metrology}, Nat.\ Phys.\ \textbf{7}, 406 (2011).
+    \item R.~Demkowicz-Dobrza\'nski, J.~Ko{\l}ody\'nski and M.~Gu\c{t}\u{a}, \textit{The elusive Heisenberg limit in quantum-enhanced metrology}, Nat.\ Commun.\ \textbf{3}, 1063 (2012).
+    \item R.~Horodecki, P.~Horodecki, M.~Horodecki and K.~Horodecki, \textit{Quantum entanglement}, Rev.\ Mod.\ Phys.\ \textbf{81}, 865 (2009); F.~Verstraete, J.~Dehaene, B.~De~Moor and H.~Verschelde, \textit{Four qubits can be entangled in nine different ways}, Phys.\ Rev.\ A \textbf{65}, 052112 (2002).
+    \item G.~T\'oth, \textit{Multipartite entanglement and high-precision metrology}, Phys.\ Rev.\ A \textbf{85}, 022322 (2012); L.~Pezz\`e, A.~Smerzi, M.~K.~Oberthaler, R.~Schmied and P.~Treutlein, \textit{Quantum metrology with nonclassical states of atomic ensembles}, Rev.\ Mod.\ Phys.\ \textbf{90}, 035005 (2018).
+    \item C.~Blanco, R.~Essig, M.~Fernandez-Serra, H.~Ramani and O.~Slone, \textit{Dark Matter Direct Detection with Quantum Dots}, arXiv:2208.05967 (2022).
+    \item J.~Schulman, F.~Wolski, P.~Dhariwal, A.~Radford and O.~Klimov, \textit{Proximal Policy Optimization Algorithms}, arXiv:1707.06347 (2017); T.~Haarnoja, A.~Zhou, P.~Abbeel and S.~Levine, \textit{Soft Actor-Critic}, Proc.\ ICML (2018).
+    \item M.~Bukov \textit{et al.}, \textit{Reinforcement Learning in Different Phases of Quantum Control}, Phys.\ Rev.\ X \textbf{8}, 031086 (2018); M.~Bukov and F.~Marquardt, \textit{Reinforcement Learning for Quantum Technology}, arXiv:2601.18953 (2026).
+    \item N.~Khaneja, T.~Reiss, C.~Kehlet, T.~Schulte-Herbr\"uggen and S.~J.~Glaser, \textit{Optimal control of coupled spin dynamics: design of NMR pulse sequences by gradient ascent algorithms}, J.\ Magn.\ Reson.\ \textbf{172}, 296 (2005).
+    \item F.~Belliardo, F.~Zoratti, F.~Marquardt and V.~Giovannetti, \textit{Model-aware reinforcement learning for high-performance Bayesian experimental design in quantum metrology}, Quantum \textbf{8}, 1555 (2024).
+    \item A.~Strathearn, P.~Kirton, D.~Kilda, J.~Keeling and B.~W.~Lovett, \textit{Efficient non-Markovian quantum dynamics using time-evolving matrix product operators}, Nat.\ Commun.\ \textbf{9}, 3322 (2018).
+    \item P.~Cook, D.~Jammooa, M.~Hjorth-Jensen, D.~D.~Lee and D.~Lee, \textit{Parametric matrix models}, Nat.\ Commun.\ \textbf{16}, 5929 (2025).
+\end{enumerate}
+
+\end{document}

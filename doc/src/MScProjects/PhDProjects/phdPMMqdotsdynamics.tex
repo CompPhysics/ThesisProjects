@@ -1,0 +1,424 @@
+\documentclass[12pt,a4paper]{article}
+\usepackage{amsmath,amsfonts,amssymb}
+\usepackage{graphicx}
+\usepackage{hyperref}
+\usepackage{enumitem}
+\usepackage{geometry}
+\usepackage{xcolor}
+\geometry{margin=2.5cm}
+\emergencystretch=2em
+
+% Points that are guesses and must be checked by the supervisors are
+% marked with \guess{...}.  To remove the marks in the final version,
+% replace the definition below by \newcommand{\guess}[1]{#1}.
+\newcommand{\guess}[1]{\textcolor{red}{#1}}
+
+\begin{document}
+
+\begin{center}
+    {\Large \textbf{PhD Thesis Project in Computational Physics and Quantum Information Science}}\\[0.3cm]
+    {\large \textbf{Parametric Matrix Models for the Dynamics and Control of Interacting Quantum Systems: from Trotterized Evolution to Electrons on Helium}}\\[0.2cm]
+    \vspace{0.3cm}
+    {Duration: Three Years (180 ECTS, \guess{including a 30 ECTS training component})}\\[0.2cm]
+    {Candidate: \textit{NN}. Supervisor(s): \textit{Morten Hjorth-Jensen}, Department of Physics, University of Oslo; \guess{co-supervisor(s): NN}}
+\end{center}
+
+\vspace{1cm}
+
+\section*{1. Introduction}
+
+Much of quantum many-body physics and quantum technology consists of
+computing a unitary, or nearly unitary, time evolution again and again
+for many values of a few control parameters.  Examples are the
+Trotterized circuits of a quantum simulation, which have to be run for
+many time steps, the mean-field dynamics of nuclei and electrons over
+a range of interactions and initial conditions, and the design of
+quantum gates and sensors built from a few interacting electrons,
+where the motion of the electrons has to be simulated for every
+setting of the electrode voltages and every shape of a control pulse.
+In each case a single simulation is expensive, and the number of
+simulations needed for design, optimization, uncertainty
+quantification and control is large.
+
+\emph{Parametric matrix models} (PMMs)~[1] are a class of
+machine-learning models built from matrix equations instead of
+neurons.  Their trainable parameters are the elements of Hermitian or
+unitary matrices that depend on the input features, and their outputs
+are eigenvalues of these matrices or expectation values in their
+eigenvectors.  A PMM therefore has the mathematical form of quantum
+mechanics itself.  It generalizes eigenvector continuation and
+projection-based emulators~[2], it is a universal function
+approximator with few parameters, and in the applications of Ref.~[1]
+it extrapolated well outside the training data, including the
+extrapolation of Trotterized spin-chain energies to zero time step.
+
+Electrons trapped above the surface of superfluid helium~[3--6] are a
+clean and controllable platform for quantum computing and quantum
+sensing.  Each electron sits in its own electrostatic well, the two
+lowest states of its motion define a qubit, and the unscreened
+Coulomb interaction between neighboring wells provides the coupling
+that entangles the electrons.  Our group has developed accurate,
+but costly, many-body solvers for these devices: the
+multi-configuration time-dependent Hartree--Fock (MCTDH(F))
+method~[7,8] for registers of up to four wells~[6,9], neural-network
+quantum states for electrons in two-dimensional dots~[10], open-system
+descriptions of the electron pair in a double well~[11], and a first
+reinforcement-learning (RL) optimization of an entangled
+two-electron sensor~[12].
+
+This PhD project builds a common framework of PMMs for quantum
+dynamics and uses it to make these device simulations fast enough for
+design and control.  It is organized in three work packages, each
+expected to give at least one scientific article:
+\begin{itemize}
+  \item[\textbf{WP1.}] \textbf{PMMs for unitary and mean-field
+  dynamics.}  Theory and code for time-evolution PMMs, tested on
+  Trotterized spin, pairing and Lipkin--Meshkov--Glick models, on
+  Trotterized unitary coupled cluster, and on time-dependent
+  Hartree--Fock.
+  \item[\textbf{WP2.}] \textbf{PMM emulators of few-electron
+  quantum-dot devices.}  PMMs trained on MCTDH(F) and exact
+  calculations of electrons on helium, giving energies, gate
+  fidelities, entanglement measures and the quantum Fisher information
+  as functions of the device parameters, with quantified
+  uncertainties.
+  \item[\textbf{WP3.}] \textbf{Control and open-system dynamics.}  PMM
+  propagators as fast and differentiable environments for optimal
+  control and reinforcement learning of gates and entangled sensor
+  states, extended to dissipative dynamics with tensor PMMs~[13].
+\end{itemize}
+WP1 is the methodological core and starts the project.  WP2 and WP3
+apply it to the devices studied in the group and in its
+collaborations.  A fourth, optional line (Section~3, Objective~5)
+tests the PMM extrapolation with data from quantum hardware.  The
+project connects to several MSc projects in the group on the same
+topics, and the candidate is expected to take part in their
+supervision \guess{(co-supervision of one or two MSc students from
+Year~2)}.
+
+\section*{2. Background and Scientific Motivation}
+
+\textbf{Parametric matrix models.}  A PMM consists of primary
+matrices, Hermitian or unitary, whose elements are analytic functions
+of the input features $\boldsymbol c=(c_1,c_2,\dots)$, and of
+secondary matrices $S_k$.  The outputs are eigenvalues of the primary
+matrices and bilinear forms $\boldsymbol v^\dagger S_k\boldsymbol v$
+of their eigenvectors.  The simplest case is the affine eigenvalue
+PMM $M(\boldsymbol c)=M_0+\sum_l c_l M_l$, which has the form of a
+Hamiltonian that depends linearly on its couplings, reduced to a small
+dimension $n$.  For dynamics the natural objects are the product
+propagator and the observable model,
+\[
+  U(dt;\boldsymbol c)=\prod_{l=1}^{L}\exp\bigl(-iM_l(\boldsymbol c)\,dt\bigr),
+  \qquad
+  \langle O\rangle(t;\boldsymbol c)\simeq
+  \boldsymbol\phi_0^\dagger\,U^\dagger(t;\boldsymbol c)\,S_O\,
+  U(t;\boldsymbol c)\,\boldsymbol\phi_0 ,
+\]
+with a trainable initial vector $\boldsymbol\phi_0$.  Unitarity, and
+with it the conservation of the norm, holds by construction, and for
+$dt\to0$ the eigenvalues of $U$ give the spectrum of $\sum_l M_l$.
+
+\textbf{Trotterized and mean-field dynamics (WP1).}  For
+$H=\sum_jH_j$ a first-order product formula evolves with the
+effective Hamiltonian
+$H_{\rm eff}(dt)=H-\tfrac{i\,dt}{2}\sum_{j<k}[H_j,H_k]+O(dt^2)$~[14].
+A PMM with the product structure of the circuit learns a model of
+$H_{\rm eff}(dt)$ for all $dt$ from data taken where the circuits are
+shallow, and extrapolates to $dt\to0$~[1].  The same idea applies to
+the Trotterized unitary coupled cluster (UCC) ansatz~[15] for the
+pairing Hamiltonian~[16], where the number of Trotter steps plays the
+role of $1/dt$.  Time-dependent Hartree--Fock (TDHF)~[17],
+$i\hbar\,\dot\rho=[h[\rho],\rho]$, is a unitary evolution with a
+Hamiltonian that depends on the density itself.  It is nonlinear,
+whereas a PMM with fixed primary matrices is linear in its latent
+space.  Self-consistent PMMs, with primary matrices
+$M[\tilde\rho]=M_0+\sum_l\mathrm{Tr}(\tilde\rho S_l)M_l$ that depend
+on a latent density, are an open and new class of models.  The
+Lipkin--Meshkov--Glick model~[18] and the pairing model provide exact
+benchmarks for all of these.
+
+\textbf{Electrons on helium (WP2).}  In the devices of Refs.~[5,6] an
+electron in each well is controlled by a few electrode voltages
+$\boldsymbol V=(V_1,\dots,V_m)$ and by time-dependent pulses.  The
+quantities that decide the performance of a device, such as the qubit
+frequencies, the exchange or Coulomb coupling, the leakage out of the
+qubit subspace, the gate fidelity, the entanglement of the final state
+and the quantum Fisher information (QFI) for sensing~[19], are
+strongly nonlinear functions of $\boldsymbol V$ with avoided crossings
+and sharp resonances.  Each evaluation requires a many-body
+calculation, and an MCTDH(F) propagation for four wells takes
+\guess{hours to days} of computing time.  The low-lying spectrum of
+the device Hamiltonian $H(\boldsymbol V)$ is exactly the kind of
+object an eigenvalue PMM represents, and the gate dynamics is the kind
+of object a propagator PMM represents.  A PMM emulator would make it
+possible to scan, optimize and quantify the uncertainty of device
+designs at negligible cost, and to interpret the result through the
+spectrum of a small effective Hamiltonian.
+
+\textbf{Control and open systems (WP3).}  RL and gradient-based
+optimal control~[20,21] need from thousands to millions of
+evaluations of the dynamics.  For the two-electron sensor of
+Ref.~[12] this was possible only with a strongly reduced model.  A
+PMM propagator is cheap, differentiable with respect to the controls,
+and unitary by construction, and is therefore a natural environment
+for both.  Real devices are open systems: magnetic and electric noise
+cause relaxation and dephasing of the electron pair~[11,22].  The
+tensor PMM for dissipative many-body dynamics developed in the
+group~[13] gives a way to extend the emulators from unitary to
+Lindblad or non-Markovian dynamics, and with it to optimize protocols
+for the entanglement that survives in the presence of noise.
+
+\textbf{Research questions.}  The project is organized around the
+following questions:
+\begin{enumerate}
+  \item How small can a time-evolution PMM be, and how much data does
+  it need, to extrapolate Trotterized dynamics to zero time step and
+  UCC circuits to infinitely many Trotter steps?  How does this scale
+  with system size, entanglement and the order of the product formula,
+  compared with polynomial extrapolation and neural networks?
+  \item Can self-consistent PMMs represent nonlinear mean-field
+  (TDHF) dynamics over a range of interactions and initial conditions,
+  and how do their errors grow in time?
+  \item Can PMMs trained on a few hundred MCTDH(F) or exact
+  calculations emulate the spectra, gate fidelities, entanglement
+  measures and QFI of two- to four-electron devices over the full
+  space of electrode voltages, with reliable uncertainty estimates?
+  \item Do PMM propagators, used as environments for RL and gradient
+  control, find gates and sensor protocols that remain optimal when
+  checked with the full many-body solver?
+  \item How must the emulators be extended to describe decoherence,
+  and how much of the optimized entanglement and sensitivity survives
+  realistic noise?
+  \item What do the learned matrices represent: are their spectra and
+  analytic structure those of physical effective Hamiltonians?
+\end{enumerate}
+
+\section*{3. Objectives of the Thesis}
+
+\subsection*{Objective 1: PMM theory and a common code (WP1, Year~1)}
+\begin{itemize}
+  \item Study the PMM framework~[1], eigenvector continuation and
+  reduced-basis emulators~[2], product formulas and their
+  errors~[14], and the many-body models used as benchmarks.
+  \item Write an object-oriented PMM library (Python with JAX or
+  PyTorch, with C++ or Fortran back ends for the reference solvers)
+  with eigenvalue, observable, product-propagator and self-consistent
+  models, analytic and automatic gradients for complex matrices, and
+  uncertainty estimates (ensembles or Bayesian training).
+  \item Reproduce the results of Ref.~[1] for emulation and for the
+  extrapolation of a Trotterized spin chain to zero time step.
+\end{itemize}
+
+\subsection*{Objective 2: PMMs for Trotterized and mean-field dynamics (WP1, Years~1--2)}
+\begin{itemize}
+  \item Extrapolate Trotterized dynamics of Ising, XXZ, Hubbard and
+  Lipkin--Meshkov--Glick models to zero step; extract $H_{\rm eff}(dt)$
+  and compare with polynomial extrapolation and neural networks.
+  \item Emulate Trotterized UCC energies and observables of the
+  pairing Hamiltonian as functions of the number of steps and the
+  pairing strength, with the exact Richardson solution as reference.
+  \item Construct linear and self-consistent PMMs for TDHF in the
+  Lipkin--Meshkov--Glick model, pairing models and a harmonic trap,
+  and study stability, conservation laws and extrapolation in time.
+  \item \textbf{Article 1:} time-evolution PMMs for Trotterized and
+  mean-field dynamics.
+\end{itemize}
+
+\subsection*{Objective 3: Emulators for electrons on helium (WP2, Years~1.5--2.5)}
+\begin{itemize}
+  \item Learn the MCTDH(F) codes of the group~[6,9] and the exact
+  two-electron double-well solver, and generate data sets for two-,
+  three- and four-well devices over the electrode voltages: spectra,
+  exchange and Coulomb couplings, leakage, gate fidelities,
+  entanglement measures and the QFI.
+  \item Build eigenvalue PMMs for the low-lying spectrum of
+  $H(\boldsymbol V)$ and observable and propagator PMMs for the gate
+  dynamics; use active learning to choose where new many-body
+  calculations are needed.
+  \item Quantify the emulator uncertainty and compare with Gaussian
+  processes, neural networks and reduced-basis emulators.
+  \item Use the emulators for design scans and for the propagation of
+  uncertainties in the device parameters to gate fidelities and
+  sensor sensitivity.
+  \item \textbf{Article 2:} PMM emulators for few-electron quantum-dot
+  devices.
+\end{itemize}
+
+\subsection*{Objective 4: Control and decoherence (WP3, Years~2--3)}
+\begin{itemize}
+  \item Use the PMM propagators as environments for RL (PPO, SAC) and
+  for gradient-based optimal control (GRAPE-type) of two-qubit gates
+  and of the preparation of entangled sensor states; verify the
+  optimized protocols with the full solver.
+  \item Extend the emulators to open systems with tensor PMMs~[13],
+  trained on Lindblad and non-Markovian simulations of the electron
+  pair~[11], and optimize protocols for the entanglement and QFI that
+  survive noise.
+  \item \textbf{Article 3:} PMM-based control and noise-robust
+  entanglement for electrons on helium.
+\end{itemize}
+
+\subsection*{Objective 5: Possible extensions}
+\begin{itemize}
+  \item Trotterized simulation of reduced device Hamiltonians on
+  quantum hardware, with PMM extrapolation in $dt$ combined with error
+  mitigation~[23] (possible Article~4).
+  \item Exceptional points and analytic continuation of the learned
+  models to complex couplings.
+  \item Coupling of PMM emulators to neural-network quantum states for
+  two-dimensional dots~[10].
+  \item Application of the same framework to nuclear dynamics (TDHF
+  for collective motion) \guess{or to other qubit platforms, such as
+  semiconductor spin qubits~[24]}.
+\end{itemize}
+
+\section*{4. Methods and Tools}
+
+\begin{itemize}
+  \item \textbf{PMM library:} Python (NumPy, SciPy, JAX or PyTorch),
+  object-oriented, with tests and continuous integration.
+  \item \textbf{Reference solvers:} exact diagonalization, Richardson
+  solution of the pairing model, TDHF solvers, the MCTDH(F) codes of
+  the group (C++/Fortran), and Lindblad and non-Markovian solvers.
+  \item \textbf{Quantum circuits:} Qiskit or PennyLane, with access
+  to quantum hardware through \guess{IBM Quantum or other providers}.
+  \item \textbf{Control and RL:} Stable-Baselines3 or equivalent,
+  and differentiable propagation through the PMM.
+  \item \textbf{Computing:} \guess{Sigma2/NRIS national HPC
+  resources} for the MCTDH(F) data generation.
+  \item \textbf{Training component:} \guess{FYS9480 (many-body
+  physics), FYS5429/9429 (advanced machine learning), FYS5419 (quantum
+  computing and quantum machine learning), and the mandatory courses in
+  research ethics and philosophy of science.}
+\end{itemize}
+All codes and data will be made public, with Jupyter notebooks and a
+Jupyter book that document the methods and reproduce the results of
+the thesis.
+
+\section*{5. Work Plan and Milestones (Three-Year Timeline)}
+
+\subsection*{Year 1: Foundations and WP1}
+
+\textbf{Months 1--6 (H1): Background, code and reproduction}
+\begin{itemize}
+  \item PMM theory, product formulas, pairing, Lipkin and TDHF
+  models; first PhD courses.
+  \item PMM library with eigenvalue, observable and propagator
+  models; reproduction of Ref.~[1].
+  \item Final project plan submitted to the faculty
+  \guess{(within six months, as required by the UiO PhD regulations)}.
+\end{itemize}
+\textbf{Milestone M1:} Verified PMM library, reproduced reference
+results, approved project plan.
+
+\bigskip
+
+\textbf{Months 7--12 (H2): Trotterized dynamics and UCC}
+\begin{itemize}
+  \item Extrapolation of Trotterized spin, Hubbard and Lipkin dynamics
+  and of Trotterized UCC for the pairing model; baselines.
+  \item Start of the self-consistent PMM for TDHF.
+  \item Introduction to the MCTDH(F) codes and first two-electron
+  data sets.
+\end{itemize}
+\textbf{Milestone M2 (end of Year~1):} Draft of Article~1; first
+conference or workshop presentation; annual progress report.
+
+\subsection*{Year 2: WP1 completed, WP2, start of WP3}
+
+\textbf{Months 13--18 (H3): TDHF and device emulators}
+\begin{itemize}
+  \item Self-consistent PMMs for TDHF; submission of Article~1.
+  \item Data generation for two- and three-well devices; eigenvalue
+  and observable PMM emulators with uncertainty estimates and active
+  learning.
+\end{itemize}
+\textbf{Milestone M3:} Article~1 submitted; working emulator for the
+two-electron device validated against the full solver.
+
+\bigskip
+
+\textbf{Months 19--24 (H4): Four-well devices and midway evaluation}
+\begin{itemize}
+  \item Propagator PMMs for gate dynamics; four-well devices; design
+  scans and uncertainty propagation.
+  \item First control studies with the PMM environment.
+  \item \guess{Research stay of three to six months with a
+  collaborating group, for example at Michigan State University
+  (FRIB and the electrons-on-helium experiment).}
+\end{itemize}
+\textbf{Milestone M4 (end of Year~2):} Draft of Article~2; midway
+evaluation passed; training component essentially completed.
+
+\subsection*{Year 3: WP3 and thesis}
+
+\textbf{Months 25--30 (H5): Control and open systems}
+\begin{itemize}
+  \item RL and gradient control of gates and sensor states, verified
+  with MCTDH(F); tensor PMMs for dissipative dynamics; noise-robust
+  protocols.
+  \item Submission of Article~2; optional hardware study
+  (Objective~5).
+\end{itemize}
+\textbf{Milestone M5:} Article~2 submitted; draft of Article~3.
+
+\bigskip
+
+\textbf{Months 31--36 (H6): Synthesis and thesis}
+\begin{itemize}
+  \item Submission of Article~3; comparison and interpretation of the
+  learned models across all work packages.
+  \item Writing of the introductory chapters of the article-based
+  thesis, final release of code, notebooks and Jupyter book.
+\end{itemize}
+\textbf{Milestone M6 (end of Year~3):} Thesis submitted; public code
+and data release.
+
+\section*{6. Expected Outcomes}
+
+\begin{itemize}
+  \item A documented, open-source PMM library for static, dynamical,
+  self-consistent and dissipative problems.
+  \item Time-evolution PMMs that extrapolate Trotterized dynamics and
+  UCC circuits, and the first PMMs for nonlinear mean-field dynamics.
+  \item Fast emulators, with quantified uncertainties, of the spectra,
+  gates, entanglement and sensing performance of few-electron devices
+  on helium, and their use in device design.
+  \item Optimized and noise-robust control protocols for gates and
+  entangled sensors, found with PMM environments and verified with
+  full many-body simulations.
+  \item Three to four articles in international journals, presentations
+  at international conferences, and an article-based PhD thesis.
+\end{itemize}
+
+\section*{7. References}
+
+\begin{enumerate}
+    \item P.~Cook, D.~Jammooa, M.~Hjorth-Jensen, D.~D.~Lee and D.~Lee, \textit{Parametric matrix models}, Nat.\ Commun.\ \textbf{16}, 5929 (2025).
+    \item D.~Frame, R.~He, I.~Ipsen, D.~Lee, D.~Lee and E.~Rrapaj, \textit{Eigenvector continuation with subspace learning}, Phys.\ Rev.\ Lett.\ \textbf{121}, 032501 (2018); T.~Duguet, A.~Ekstr\"om, R.~J.~Furnstahl, S.~K\"onig and D.~Lee, \textit{Colloquium: Eigenvector continuation and projection-based emulators}, Rev.\ Mod.\ Phys.\ \textbf{96}, 031002 (2024).
+    \item P.~M.~Platzman and M.~I.~Dykman, \textit{Quantum Computing with Electrons Floating on Liquid Helium}, Science \textbf{284}, 1967 (1999).
+    \item M.~I.~Dykman and J.~Pollanen, \textit{Electrons in Quantum Dots on Helium: From Charge Qubits to Synthetic Color Centers}, Entropy \textbf{27} (2025).
+    \item N.~R.~Beysengulov \textit{et al.}, \textit{Coulomb Interaction-Driven Entanglement of Electrons on Helium}, PRX Quantum \textbf{5}, 030324 (2024).
+    \item O.~Leinonen \textit{et al.}, \textit{Design and dynamics of two-qubit gates with motional states of electrons on helium}, Phys.\ Rev.\ A \textbf{113}, 032624 (2026).
+    \item H.-D.~Meyer, U.~Manthe and L.~S.~Cederbaum, \textit{The multi-configurational time-dependent Hartree approach}, Chem.\ Phys.\ Lett.\ \textbf{165}, 73 (1990).
+    \item A.~U.~J.~Lode, C.~L\'ev\^eque, L.~B.~Madsen, A.~I.~Streltsov and O.~E.~Alon, \textit{Colloquium: Multiconfigurational time-dependent Hartree approaches for indistinguishable particles}, Rev.\ Mod.\ Phys.\ \textbf{92}, 011001 (2020).
+    \item O.~Leinonen, \textit{MCTDHF for simulations of multi-qubit systems}, in preparation; O.~Leinonen, PhD thesis, University of Oslo.
+    \item A.~N.~Sekkelsten, B.~Fore, D.~H.~B.~Lima, M.~Hjorth-Jensen, J.~M.~Kim and A.~Lovato, \textit{Neural-network quantum states for two-dimensional quantum dots: benchmark energies and real-space structure from strong to weak confinement}, in preparation (2026).
+    \item J.~D.~\'Alvarez-Cuartas, N.~R.~Beysengulov, M.~Hjorth-Jensen, G.~F.~Lange, F.~P.~Massel, J.~Pollanen and J.~H.~Reina, \textit{Controlled open-system descriptions of two interacting electrons in a double-well trap}, in preparation (2026).
+    \item M.~E.~Perruzza \textit{et al.}, \textit{Electrons on Helium and Entangled Quantum Sensors for Particle Physics}, in preparation (2026).
+    \item J.~D.~\'Alvarez-Cuartas, J.~H.~Reina, D.~Jammooa, M.~Hjorth-Jensen and D.~Lee, \textit{Tensor Parametric Matrix Model and the Dissipative Many-Body Problem}, in preparation (2026).
+    \item M.~Suzuki, \textit{Generalized Trotter's formula and systematic approximants of exponential operators and inner derivations with applications to many-body problems}, Commun.\ Math.\ Phys.\ \textbf{51}, 183 (1976); A.~M.~Childs, Y.~Su, M.~C.~Tran, N.~Wiebe and S.~Zhu, \textit{Theory of Trotter Error with Commutator Scaling}, Phys.\ Rev.\ X \textbf{11}, 011020 (2021).
+    \item A.~Anand \textit{et al.}, \textit{A quantum computing view on unitary coupled cluster theory}, Chem.\ Soc.\ Rev.\ \textbf{51}, 1659 (2022).
+    \item J.~Dukelsky, S.~Pittel and G.~Sierra, \textit{Colloquium: Exactly solvable Richardson--Gaudin models for many-body quantum systems}, Rev.\ Mod.\ Phys.\ \textbf{76}, 643 (2004); D.~J.~Dean and M.~Hjorth-Jensen, \textit{Pairing in nuclear systems: from neutron stars to finite nuclei}, Rev.\ Mod.\ Phys.\ \textbf{75}, 607 (2003).
+    \item C.~Simenel, \textit{Nuclear quantum many-body dynamics: From collective vibrations to heavy-ion collisions}, Eur.\ Phys.\ J.\ A \textbf{48}, 152 (2012); T.~Nakatsukasa, K.~Matsuyanagi, M.~Matsuo and K.~Yabana, \textit{Time-dependent density-functional description of nuclear dynamics}, Rev.\ Mod.\ Phys.\ \textbf{88}, 045004 (2016).
+    \item H.~J.~Lipkin, N.~Meshkov and A.~J.~Glick, \textit{Validity of many-body approximation methods for a solvable model (I)}, Nucl.\ Phys.\ \textbf{62}, 188 (1965).
+    \item L.~Pezz\`e, A.~Smerzi, M.~K.~Oberthaler, R.~Schmied and P.~Treutlein, \textit{Quantum metrology with nonclassical states of atomic ensembles}, Rev.\ Mod.\ Phys.\ \textbf{90}, 035005 (2018).
+    \item M.~Bukov \textit{et al.}, \textit{Reinforcement Learning in Different Phases of Quantum Control}, Phys.\ Rev.\ X \textbf{8}, 031086 (2018); M.~Bukov and F.~Marquardt, \textit{Reinforcement Learning for Quantum Technology}, arXiv:2601.18953 (2026).
+    \item N.~Khaneja, T.~Reiss, C.~Kehlet, T.~Schulte-Herbr\"uggen and S.~J.~Glaser, \textit{Optimal control of coupled spin dynamics: design of NMR pulse sequences by gradient ascent algorithms}, J.\ Magn.\ Reson.\ \textbf{172}, 296 (2005).
+    \item H.-P.~Breuer and F.~Petruccione, \textit{The Theory of Open Quantum Systems}, Oxford University Press (2002).
+    \item K.~Temme, S.~Bravyi and J.~M.~Gambetta, \textit{Error Mitigation for Short-Depth Quantum Circuits}, Phys.\ Rev.\ Lett.\ \textbf{119}, 180509 (2017); Z.~Cai \textit{et al.}, \textit{Quantum error mitigation}, Rev.\ Mod.\ Phys.\ \textbf{95}, 045005 (2023).
+    \item G.~Burkard, T.~D.~Ladd, A.~Pan, J.~M.~Nichol and J.~R.~Petta, \textit{Semiconductor spin qubits}, Rev.\ Mod.\ Phys.\ \textbf{95}, 025003 (2023).
+\end{enumerate}
+
+\end{document}
