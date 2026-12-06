@@ -1,0 +1,415 @@
+\documentclass[12pt,a4paper]{article}
+\usepackage{amsmath,amsfonts,amssymb}
+\usepackage{hyperref}
+\usepackage{enumitem}
+\usepackage{geometry}
+\geometry{margin=2.5cm}
+\emergencystretch=2em
+
+\begin{document}
+
+\begin{center}
+    {\Large \textbf{Master Thesis Project in Computational Physics}}\\[0.3cm]
+    {\large \textbf{Magnus Expansions for Many-Body Flow Equations: From the In-Medium Similarity Renormalization Group to State Preparation on Quantum Computers}}\\[0.2cm]
+    \vspace{0.3cm}
+    {Duration: One Year (60 ECTS)}
+\end{center}
+
+\vspace{1cm}
+
+\section*{1. Introduction}
+
+The Magnus expansion writes the solution of a linear operator
+differential equation $\dot U(s)=\eta(s)U(s)$ as a single exponential,
+$U(s)=e^{\Omega(s)}$, where $\Omega$ is built from nested commutators
+of the generator $\eta$~[1,2].  Truncated at any order, $e^{\Omega}$
+stays exactly unitary when $\eta$ is anti-Hermitian.  This property
+has made the Magnus expansion a standard tool for geometric numerical
+integration, for time-dependent quantum dynamics and, more recently,
+for quantum algorithms that simulate time-dependent
+Hamiltonians~[3,4].
+
+In nuclear many-body theory the Magnus expansion is the basis of the
+Magnus formulation of the in-medium similarity renormalization group
+(IMSRG)~[5--7].  There a continuous unitary flow $H(s)=U(s)H U^\dagger(s)$
+decouples a reference Slater determinant $|\Phi\rangle$ from all its
+particle--hole excitations, so that the ground-state energy can be
+read off from the transformed Hamiltonian.  Instead of integrating the
+flowing Hamiltonian directly, the Magnus IMSRG integrates the
+anti-Hermitian operator $\Omega(s)$ and obtains $H(s)$ from the
+Baker--Campbell--Hausdorff (BCH) series.  In practice every operator
+is truncated to normal-ordered one- and two-body terms, the IMSRG(2)
+approximation, and this truncation destroys some of the algebraic
+identities on which the Magnus expansion rests~[8].
+
+This thesis studies what happens to the Magnus expansion when it is
+used together with such a many-body truncation, and what is gained
+when the resulting operator is used as a \emph{unitary}, for example
+to prepare the state $e^{-\Omega}|\Phi\rangle$ on a quantum computer.
+The testing ground is two exactly solvable models of nuclear physics,
+the pairing Hamiltonian and the Lipkin--Meshkov--Glick (Lipkin)
+model~[9,10], for which exact diagonalization gives reference results
+and which can be mapped onto a few qubits.  A first benchmark of this
+type, with eight-qubit pairing and Lipkin systems, has been carried
+out in our group and provides the starting point for the
+thesis.%
+% GUESS: the benchmark notebook Magnus_pairing_Lipkin.ipynb (slides in
+% Magnus_pairing_Lipkin.tex) is assumed to be available to the student.
+
+After a common part where the student learns the IMSRG, the Magnus
+expansion and the two models, and writes the basic codes, the thesis
+can follow one of three paths:
+\begin{itemize}
+  \item \textbf{Path A: Many-body truncation and the Magnus expansion.}
+  How the normal-ordered two-body truncation interacts with the BCH
+  series and with the Magnus differential equation: the Jacobi defect
+  of the truncated commutator, the feedback of three- and four-body
+  terms, and approximate three-body corrections.
+  \item \textbf{Path B: Numerical Magnus integrators for flow
+  equations.}  Segmented flows with fourth- and higher-order Magnus
+  and commutator-free integrators, convergence criteria, and the
+  comparison of direct and Magnus IMSRG as numerical methods.
+  \item \textbf{Path C: Magnus operators as quantum circuits.}
+  Compilation of $e^{-\Omega}$ into gates, the cost of single versus
+  segmented exponentials, measurement of energies and variances with
+  finite shots, noise, and runs on quantum hardware.
+\end{itemize}
+The paths share the models, the IMSRG code and the exact reference
+results.  The student completes the common part and one path in
+depth, possibly with elements of a second.  Path~A is closest to
+many-body theory, Path~B to numerical mathematics, and Path~C to
+quantum computing.
+
+The project is complementary to the theses on unitary coupled cluster
+theory and on parametric matrix models for quantum dynamics.  There
+the unitary is a variational ansatz whose parameters are optimized on
+the quantum computer, or a Trotterized time evolution used as data
+for a machine-learning model.  Here the unitary is computed
+classically from a flow equation, without variational optimization,
+and the object of study is the Magnus expansion itself and the errors
+introduced by many-body truncation, time integration and circuit
+compilation.
+
+\section*{2. Scientific Background and Motivation}
+
+\textbf{The two models.}  The pairing Hamiltonian
+\[
+  H_P=\sum_{p}\varepsilon_p\,(n_{p\uparrow}+n_{p\downarrow})
+  -g\sum_{p,q}P_p^\dagger P_q,\qquad
+  P_p^\dagger=a^\dagger_{p\uparrow}a^\dagger_{p\downarrow},
+\]
+describes pairs of fermions in doubly degenerate levels and is a
+minimal model of nuclear pairing and superconductivity~[9,11].  The
+Lipkin model,
+\[
+  H_L=\epsilon J_z-\frac{V}{2}\bigl(J_+^2+J_-^2\bigr),
+\]
+describes $N$ fermions in two $N$-fold degenerate shells, with the
+quasi-spin operators $J_z$ and $J_\pm$, and has a transition from a
+spherical to a deformed mean field at $\chi=V(N-1)/\epsilon=1$ in the
+large-$N$ limit~[10].  Both models have small exact representations
+(seniority-zero pairs and the $j=N/2$ quasi-spin multiplet) but are
+treated here as fermionic problems in the full Fock space, so that
+normal ordering and the many-body truncation act as they do in
+realistic calculations.  With the Jordan--Wigner transformation each
+orbital becomes one qubit.
+
+\textbf{Magnus IMSRG.}  With $U=e^{\Omega}$ and $\dot U=\eta U$, the
+operator $\Omega$ obeys
+\[
+  \frac{d\Omega}{ds}=\sum_{k\ge0}\frac{B_k}{k!}\,
+  \mathrm{ad}_{\Omega}^{k}(\eta)
+  =\eta-\frac12[\Omega,\eta]+\frac1{12}[\Omega,[\Omega,\eta]]-\cdots,
+\]
+with Bernoulli numbers $B_k$, and the transformed Hamiltonian follows
+from the BCH series $H(s)=e^{\Omega}He^{-\Omega}=H+[\Omega,H]
++\frac12[\Omega,[\Omega,H]]+\cdots$~[5].  The generator $\eta$, for
+example the White or imaginary-time generator, is built from the
+part of $H(s)$ that couples $|\Phi\rangle$ to its excitations.  In
+IMSRG(2) each commutator is replaced by its projection
+$[A,B]_2=P_2[A,B]$ onto normal-ordered zero-, one- and two-body
+terms.  This projected bracket does not satisfy the Jacobi identity,
+and the direct IMSRG(2) flow $\dot H=[\eta,H]_2$ and the Magnus
+IMSRG(2) flow then define different approximations, even though they
+are equivalent without truncation~[8].
+
+\textbf{Full exponential versus truncated BCH.}  Once $\Omega_2$ is
+known, there are two ways to compute an energy: the truncated BCH
+energy $E_{\rm M2}=\langle\Phi|\mathrm{BCH}_2(\Omega_2,H)|\Phi\rangle$
+of the standard Magnus IMSRG(2), and the expectation value
+$E_U=\langle\Phi|e^{\Omega_2}He^{-\Omega_2}|\Phi\rangle$ of the exact
+unitary.  $E_U$ is variational, and it is exactly what one measures
+if the state $e^{-\Omega_2}|\Phi\rangle$ is prepared on a quantum
+computer.  The first benchmarks show that the difference $E_U-E_{\rm M2}$
+starts at third order in $\Omega$, that higher orders cancel
+partially, and that $E_U$ can be closer to or further from the exact
+energy depending on the coupling: in the strongly coupled Lipkin model
+the full exponential is worse than IMSRG(2).  Understanding when the
+full exponential helps is a central question of the thesis.
+
+\textbf{Segmented flows and integrators.}  The flow can also be split
+into segments, $U(s)=U_m\cdots U_2U_1$, with $U_j=e^{\Omega_j}$ from
+a local Magnus expansion.  Fourth-order Magnus integrators with
+Gauss--Legendre nodes (GL4) and commutator-free exponential
+integrators (CF4) are well established for linear problems~[2,12,13],
+but the IMSRG flow is nonlinear and truncated, and the convergence
+criteria of the Magnus series (for example $\int\|\eta\|\,ds<\pi$) do
+not control the many-body error.  On a quantum computer each segment
+becomes a separate circuit block, so the choice of segments
+determines the circuit cost.
+
+\textbf{From $\Omega$ to a circuit.}  The Hermitian operator
+$K=i\Omega_2$ is written as a sum of Pauli strings,
+$K=\sum_\ell k_\ell P_\ell$, and $e^{iK}$ is approximated by first-
+or second-order product formulas of single Pauli rotations, each of
+which is a short ladder of CNOT gates and one $R_z$ rotation~[14].
+The energy and the variance of $H$ in the prepared state are then
+estimated from measurements.  Unlike the UCC ansatz, the operator
+$\Omega_2$ contains all one- and two-body terms produced by the flow,
+not only excitations, and its coefficients are fixed by the classical
+calculation.
+
+\textbf{Research questions.}
+\begin{enumerate}
+  \item For which couplings of the pairing and Lipkin models does the
+  full unitary $e^{-\Omega_2}$ give better energies and states than
+  the truncated BCH series of IMSRG(2), and can this be predicted from
+  the size of the three- and higher-body feedback terms?
+  \item How large are the differences between the direct and the
+  Magnus IMSRG(2) flows that are caused by the broken Jacobi identity,
+  and can they be reduced by approximate three-body corrections?
+  \item Which segmented Magnus or commutator-free integrators give the
+  most accurate flow for a given cost, and which segmentation gives
+  the shortest circuit for a given accuracy of the many-body state?
+  \item What is the cost, in gates, measurements and noise, of
+  preparing $e^{-\Omega_2}|\Phi\rangle$ on a quantum computer, and how
+  do the results on simulators and hardware compare with exact
+  diagonalization?
+\end{enumerate}
+
+\section*{3. Objectives of the Thesis}
+
+\subsection*{Objective 1: Models, IMSRG and Magnus codes (common part)}
+\begin{itemize}
+  \item Study second quantization, normal ordering, the IMSRG and the
+  Magnus expansion, and the pairing and Lipkin models.
+  \item Write codes for exact diagonalization of both models in the
+  full fixed-particle-number space and in their reduced
+  representations, and verify them against each other.
+  \item Implement normal-ordered operators, the IMSRG(2) commutator,
+  the direct IMSRG(2) flow and the Magnus IMSRG(2) flow with the White
+  and imaginary-time generators.
+  \item Reproduce the existing eight-qubit benchmarks for the energies
+  $E_{\rm M2}$, $E_U$ and the exact ground-state energy over a range of
+  couplings.
+\end{itemize}
+
+\subsection*{Objective 2 (Path A): Many-body truncation and the Magnus expansion}
+\begin{itemize}
+  \item Compute the feedback of three- and four-body terms in the
+  nested commutators order by order, and relate the energy difference
+  $E_U-E_{\rm M2}$ to the first nonvanishing (third-order) term.
+  \item Quantify the Jacobi defect of the projected commutator and its
+  effect on the difference between direct and Magnus IMSRG(2).
+  \item Implement approximate three-body corrections, for example
+  perturbative triples or a restricted IMSRG(3) in the spirit of
+  Refs.~[7,8], and test whether they improve $E_U$, $E_{\rm M2}$ or
+  both.
+  \item Study the strong-coupling Lipkin region, where the full
+  exponential is less accurate, with other references (for example a
+  deformed Hartree--Fock reference) and other generators.
+\end{itemize}
+
+\subsection*{Objective 3 (Path B): Numerical Magnus integrators for flow equations}
+\begin{itemize}
+  \item Implement segmented flows with second-, fourth- and, if time
+  permits, sixth-order Magnus integrators (GL4, GL6) and
+  commutator-free integrators (CF4), both for a recorded generator
+  history and self-consistently for the nonlinear flow.
+  \item Verify the order of convergence and monitor the convergence
+  criteria of the Magnus and Bernoulli series along the flow.
+  \item Compare the accuracy and cost of direct IMSRG with Runge--Kutta
+  methods, single-exponential Magnus IMSRG and segmented Magnus IMSRG.
+  \item Design adaptive segment lengths with error estimates for both
+  the flow and the many-body state.
+\end{itemize}
+
+\subsection*{Objective 4 (Path C): Magnus operators as quantum circuits}
+\begin{itemize}
+  \item Map $\Omega_2$ to Pauli strings with the Jordan--Wigner
+  transformation and compile $e^{-\Omega_2}$ with first- and
+  second-order product formulas; verify against the exact unitary.
+  \item Reduce the circuit cost by grouping commuting Pauli strings,
+  ordering the rotations, and using the symmetries of the models
+  (particle number, seniority, quasi-spin).
+  \item Compare the gate counts of a single exponential and of
+  segmented products at the same accuracy of the many-body state.
+  \item Estimate energies and variances from a finite number of
+  measurements, include noise models and error mitigation, and run
+  small cases on quantum hardware.
+\end{itemize}
+
+\subsection*{Objective 5: Performance analysis and interpretation (all paths)}
+\begin{itemize}
+  \item Summarize accuracy against cost for each method, with separate
+  diagnostics for the many-body truncation, the time integration and
+  the circuit compilation.
+  \item Identify where each approximation fails and why, using the
+  energy, the energy variance and the overlap with the exact ground
+  state.
+\end{itemize}
+
+\subsection*{Objective 6: Possible extensions}
+\begin{itemize}
+  \item Larger systems (more levels and particles) with sparse or
+  tensor representations instead of dense matrices.
+  \item Excited states and other observables, for example with
+  equations-of-motion or valence-space decoupling.
+  \item Time-dependent problems, where the same Magnus integrators
+  are used for real-time evolution, in connection with the quantum
+  algorithms of Refs.~[3,4].
+  \item The algebraic (pre-Lie and post-Lie) structure of the Magnus
+  expansion~[1] and what remains of it after truncation.
+  \item Small nuclear shell-model Hamiltonians.
+\end{itemize}
+
+\section*{4. Methods and Tools}
+
+\begin{itemize}
+  \item \textbf{Many-body codes:} Python with NumPy and SciPy for
+  normal ordering, IMSRG(2) and exact diagonalization, with C++ or
+  Fortran (object oriented) for larger systems; the IMSRG codes of
+  Ref.~[7], the codes of the many-body course FYS4480 and the existing
+  benchmark notebook are a starting point.
+  \item \textbf{Flow integration:} adaptive Runge--Kutta solvers
+  (SciPy), and own implementations of Magnus and commutator-free
+  integrators with matrix exponentials (Pad\'e or Krylov).
+  \item \textbf{Quantum circuits:} own state-vector simulator for the
+  verification of compiled circuits, and Qiskit or PennyLane for
+  sampling, noise models and runs on IBM Quantum hardware (mainly in
+  Path~C).
+  \item \textbf{Documentation:} all codes under version control (git)
+  and documented in Jupyter notebooks, so that every figure in the
+  thesis can be reproduced.
+  \item \textbf{Useful background:} quantum mechanics (FYS4110),
+  many-body physics (FYS4480), computational physics (FYS4150) and
+  quantum computing (FYS5419 or FYS4415), with the lecture notes and
+  codes of Ref.~[15].
+\end{itemize}
+
+\section*{5. Work Plan and Milestones (One-Year Timeline)}
+
+\subsection*{Semester 1 (Months 1--6)}
+
+\textbf{Months 1--2: Theory and exact reference results}
+\begin{itemize}
+    \item Second quantization, normal ordering, IMSRG and the Magnus
+    expansion; pairing and Lipkin models.
+    \item Exact diagonalization of both models in the fermionic and in
+    the reduced representations.
+\end{itemize}
+\textbf{Deliverable:} Written summary of the theory and verified exact
+reference results.
+
+\bigskip
+
+\textbf{Months 3--4: IMSRG(2) codes}
+\begin{itemize}
+    \item Normal-ordered operators and the IMSRG(2) commutator, tested
+    against dense matrices.
+    \item Direct and Magnus IMSRG(2) flows; reproduction of the
+    existing eight-qubit benchmarks; choice of path.
+\end{itemize}
+\textbf{Deliverable:} Tested IMSRG(2) code and the energies
+$E_{\rm M2}$, $E_U$ and $E_0$ for both models.
+
+\bigskip
+
+\textbf{Months 5--6: First results on the chosen path}
+\begin{itemize}
+    \item Path~A: order-by-order feedback of three- and four-body
+    terms and the Jacobi defect.
+    \item Path~B: segmented flows with GL4 and CF4 for recorded
+    generator histories; convergence tests.
+    \item Path~C: Pauli decomposition and product-formula circuits for
+    $e^{-\Omega_2}$; gate counts.
+\end{itemize}
+\textbf{Deliverable:} First results of the chosen path, written up as a
+draft chapter.
+
+\subsection*{Semester 2 (Months 7--12)}
+
+\textbf{Months 7--8: Main development}
+\begin{itemize}
+    \item Path~A: approximate three-body corrections and other
+    references for the strongly coupled Lipkin model.
+    \item Path~B: self-consistent nonlinear segmented flows and
+    adaptive segment lengths.
+    \item Path~C: circuit optimization, finite-shot measurement of
+    energies and variances, and noise models.
+\end{itemize}
+\textbf{Deliverable:} Working implementation of the main method of the
+chosen path.
+
+\bigskip
+
+\textbf{Months 9--10: Benchmarks and extensions}
+\begin{itemize}
+    \item Systematic comparison over couplings and system sizes;
+    hardware runs in Path~C; one extension from Objective~6,
+    depending on progress.
+\end{itemize}
+\textbf{Deliverable:} Benchmark results and drafts of the results
+chapters.
+
+\bigskip
+
+\textbf{Months 11--12: Writing and final submission}
+\begin{itemize}
+    \item Analysis and interpretation (Objective~5), completion of the
+    thesis manuscript (theory and methods chapters are written
+    continuously during the year) and preparation of the final
+    presentation.
+\end{itemize}
+\textbf{Deliverable:} Completed thesis and defense presentation.
+
+\section*{6. Expected Outcomes}
+
+\begin{itemize}
+    \item A tested and documented set of codes for direct and Magnus
+    IMSRG(2), exact diagonalization and Magnus-based state preparation
+    for the pairing and Lipkin models.
+    \item A quantitative understanding of when the full Magnus
+    exponential improves on the truncated BCH series, and of the role
+    of the many-body truncation, the time integration and the circuit
+    compilation, each with its own diagnostic.
+    \item For the chosen path: three-body corrections (Path~A),
+    efficient segmented Magnus integrators for flow equations (Path~B),
+    or resource estimates and hardware results for Magnus-based state
+    preparation (Path~C).
+    \item A master thesis and, depending on the results, a contribution
+    to a scientific article.
+\end{itemize}
+
+\section*{7. References}
+\sloppy
+
+\begin{enumerate}
+    \item K.~Ebrahimi-Fard, I.~Mencattini and A.~Quesney, \textit{What is the Magnus expansion?}, J.\ Comput.\ Dyn.\ (2024), doi:10.3934/jcd.2024028, \href{https://arxiv.org/abs/2312.16674}{arXiv:2312.16674}.
+    \item S.~Blanes, F.~Casas, J.~A.~Oteo and J.~Ros, \textit{The Magnus expansion and some of its applications}, Phys.\ Rep.\ \textbf{470}, 151 (2009).
+    \item D.~Fang, D.~Liu and R.~Sarkar, \textit{Time-dependent Hamiltonian simulation via Magnus expansion: algorithm and superconvergence}, Commun.\ Math.\ Phys.\ \textbf{406}, 128 (2025).
+    \item P.~A.~Moreno Casares, M.~Shokrian Zini and J.~M.~Arrazola, \textit{Quantum simulation of time-dependent Hamiltonians via commutator-free quasi-Magnus operators}, Quantum \textbf{8}, 1567 (2024).
+    \item T.~D.~Morris, N.~M.~Parzuchowski and S.~K.~Bogner, \textit{Magnus expansion and in-medium similarity renormalization group}, Phys.\ Rev.\ C \textbf{92}, 034331 (2015).
+    \item K.~Tsukiyama, S.~K.~Bogner and A.~Schwenk, \textit{In-medium similarity renormalization group for nuclei}, Phys.\ Rev.\ Lett.\ \textbf{106}, 222502 (2011).
+    \item H.~Hergert, S.~K.~Bogner, J.~G.~Lietz, T.~D.~Morris, S.~J.~Novario, N.~M.~Parzuchowski and F.~Yuan, \textit{In-medium similarity renormalization group approach to the nuclear many-body problem}, in Lecture Notes in Physics \textbf{936}, Springer (2017), \href{https://arxiv.org/abs/1612.08315}{arXiv:1612.08315}.
+    \item M.~Heinz, \textit{On computational schemes for the Magnus expansion} (2026), \href{https://arxiv.org/abs/2601.16133}{arXiv:2601.16133}.
+    \item D.~J.~Dean and M.~Hjorth-Jensen, \textit{Pairing in nuclear systems: from neutron stars to finite nuclei}, Rev.\ Mod.\ Phys.\ \textbf{75}, 607 (2003).
+    \item H.~J.~Lipkin, N.~Meshkov and A.~J.~Glick, \textit{Validity of many-body approximation methods for a solvable model}, Nucl.\ Phys.\ \textbf{62}, 188 (1965).
+    \item R.~W.~Richardson, \textit{A restricted class of exact eigenstates of the pairing-force Hamiltonian}, Phys.\ Lett.\ \textbf{3}, 277 (1963).
+    \item A.~Iserles and S.~P.~N{\o}rsett, \textit{On the solution of linear differential equations in Lie groups}, Phil.\ Trans.\ R.\ Soc.\ A \textbf{357}, 983 (1999).
+    \item A.~Alvermann and H.~Fehske, \textit{High-order commutator-free exponential time-propagation of driven quantum systems}, J.\ Comput.\ Phys.\ \textbf{230}, 5930 (2011).
+    \item A.~M.~Childs, Y.~Su, M.~C.~Tran, N.~Wiebe and S.~Zhu, \textit{Theory of Trotter error with commutator scaling}, Phys.\ Rev.\ X \textbf{11}, 011020 (2021).
+    \item M.~Hjorth-Jensen, \textit{Quantum Computing and Quantum Machine Learning}, lecture notes and codes,\\ \url{https://github.com/CompPhysics/QuantumComputingMachineLearning}.
+\end{enumerate}
+
+\end{document}

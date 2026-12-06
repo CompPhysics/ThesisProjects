@@ -1,0 +1,329 @@
+\documentclass[aspectratio=169,11pt]{beamer}
+\usetheme{Madrid}
+\usecolortheme{dove}
+\setbeamercolor{structure}{fg=blue!55!black}
+\setbeamertemplate{navigation symbols}{}
+\setbeamertemplate{footline}[frame number]
+\usepackage{amsmath,amssymb,bm}
+\newcommand{\E}{\mathbb E}
+\newcommand{\R}{\mathbb R}
+\newcommand{\KL}{D_{\mathrm{KL}}}
+\title[Scientific machine learning]{Scientific machine learning for nuclear energy systems}
+\subtitle{Generative models, neural operators, uncertainty and reinforcement learning}
+\author{Supplementary teaching material for FYS5429}
+\institute{Advanced Machine Learning -- University of Oslo}
+\date{}
+\begin{document}
+\begin{frame}\titlepage\end{frame}
+\begin{frame}{Scope and learning outcomes}
+\begin{itemize}\item Distinguish deterministic prediction, probabilistic inference and sequential decisions.
+\item Derive reduced models, variational objectives, change of variables and score matching.
+\item Compare learned operators with conventional numerical solvers.
+\item Evaluate calibration, discretization error and distribution shift.
+\end{itemize}
+Nuclear energy motivates the need for credible scientific computation; all worked examples concern generic mathematical systems, not operational reactor models.
+\end{frame}
+\begin{frame}{Course connections}
+\begin{tabular}{ll}Existing topic & Extension \\ \hline
+Regression and optimization & Surrogates and error analysis\\
+CNNs and RNNs & Spatial and temporal operators\\
+PCA and autoencoders & Reduced-order models\\
+Boltzmann machines & Energy-based distributions\\
+VAEs and diffusion & Conditional field generation\\
+PINNs & Physical consistency\\
+Additional topics & Flows, calibration, neural operators\\
+RL & Separate decision-making framework
+\end{tabular}
+\end{frame}
+\section{From numerical simulation to statistical learning}
+\begin{frame}{Parametric equations}
+A general forward problem is $\mathcal L_a u=f$ with boundary and initial conditions. Discretization gives $F_h(u_h,a)=0$. The exact solution map $\mathcal G:a\mapsto u$ differs from its numerical approximation $\mathcal G_h$.
+\vspace{0.6em}
+\begin{block}{Key point}A learned surrogate approximates the numerical map, not automatically the continuum solution.\end{block}
+\end{frame}
+\begin{frame}{Three sources of error}
+\[\|u-\widehat u\|\leq \|u-u_h\|+\|u_h-\widehat u\|.\] The first term is discretization error; the second includes approximation, estimation and optimization errors.
+\vspace{0.6em}
+\begin{block}{Key point}A small test error against a coarse solver does not establish physical accuracy.\end{block}
+\end{frame}
+\begin{frame}{Empirical risk}
+\[\widehat R(\theta)=\frac1N\sum_{i=1}^N\|u_i-G_\theta(a_i)\|^2+\lambda\Omega(\theta).\] Training minimizes empirical risk; independent testing estimates generalization under the sampling distribution.
+\vspace{0.6em}
+\begin{block}{Key point}Split by independent simulation realization, not by correlated snapshots.\end{block}
+\end{frame}
+\begin{frame}{Conditional expectation}
+Let $m(x)=\E[Y\mid X=x]$. Expand $Y-f(X)=(Y-m(X))+(m(X)-f(X))$. The cross term vanishes after conditioning on $X$.
+\vspace{0.6em}
+\begin{block}{Key point}\[\E[(Y-f(X))^2]=\E[\operatorname{Var}(Y\mid X)]+\E[(m(X)-f(X))^2].\]\end{block}
+\end{frame}
+\begin{frame}{Deterministic versus probabilistic}
+The squared-error minimizer is $f^*=m$. A conditional density $p_\theta(y\mid x)$ instead describes possible outcomes. If the full input determines the output uniquely, the ideal conditional law is a point mass.
+\vspace{0.6em}
+\begin{block}{Key point}Uncertainty must come from a specified source: hidden variables, measurement noise, uncertain inputs or model uncertainty.\end{block}
+\end{frame}
+\begin{frame}{Likelihood and proper scores}
+For observations drawn from $p_*$, \[\E_{p_*}[-\log p_\theta(Y)]=H(p_*)+\KL(p_*\|p_\theta).\] Thus expected negative log likelihood is minimized at the true density when representable.
+\vspace{0.6em}
+\begin{block}{Key point}A flexible density does not by itself ensure calibrated predictions.\end{block}
+\end{frame}
+\begin{frame}{Generic benchmark}
+On a periodic interval consider $\partial_t u=\kappa\partial_x^2u$ with smooth random initial fields. Fourier modes obey $\dot u_k=-\kappa k^2u_k$.
+\vspace{0.6em}
+\begin{block}{Key point}\[u_k(t)=e^{-\kappa k^2t}u_k(0).\] This provides an exact reference for a generic diffusion problem.\end{block}
+\end{frame}
+\begin{frame}{Benchmark diagnostics}
+For periodic diffusion, $\int u\,dx$ is conserved and \[\frac{d}{dt}\frac12\int u^2dx=-\kappa\int |\partial_xu|^2dx\leq0.\]
+\vspace{0.6em}
+\begin{block}{Key point}Compare field error, spectral error and these identities. Distinguish physical time from training iterations.\end{block}
+\end{frame}
+\section{Reduced representations and neural operators}
+\begin{frame}{Snapshot matrix}
+Center the snapshots $U=[u_1-\bar u,\ldots,u_N-\bar u]$. The singular value decomposition is $U=W\Sigma V^T$.
+\vspace{0.6em}
+\begin{block}{Key point}The covariance $UU^T/N$ has eigenvalues $\sigma_j^2/N$.\end{block}
+\end{frame}
+\begin{frame}{Optimal linear compression}
+For orthonormal $W_r$, minimize $\|U-W_rW_r^TU\|_F^2$. Maximizing the captured variance selects the leading covariance eigenvectors.
+\vspace{0.6em}
+\begin{block}{Key point}\[\min\|U-W_rW_r^TU\|_F^2=\sum_{j>r}\sigma_j^2.\] This is the Eckart--Young result.\end{block}
+\end{frame}
+\begin{frame}{Autoencoders}
+\[z=E_\phi(u),\quad \widehat u=D_\theta(z),\quad L=\E\|u-D_\theta(E_\phi(u))\|^2.\] A linear rank-$r$ autoencoder with squared loss recovers an optimal PCA subspace under appropriate centering.
+\vspace{0.6em}
+\begin{block}{Key point}Nonlinear encoders can represent curved manifolds; latent coordinates need not be identifiable.\end{block}
+\end{frame}
+\begin{frame}{Latent dynamics}
+A reduced dynamical model uses $z_{n+1}=F_\psi(z_n)$ and $\widehat u_n=D_\theta(z_n)$.
+\vspace{0.6em}
+\begin{block}{Key point}One-step accuracy does not imply stable rollouts. If the map is Lipschitz with constant $L$, then $e_{n+1}\leq Le_n+\epsilon$ under a uniform local error bound.\end{block}
+\end{frame}
+\begin{frame}{Operator learning}
+A neural operator approximates $\mathcal G:\mathcal A\to\mathcal U$, where inputs and outputs are functions. Unlike ordinary fixed-vector regression, the target is defined independently of a particular grid.
+\vspace{0.6em}
+\begin{block}{Key point}Resolution transfer must be tested, not assumed.\end{block}
+\end{frame}
+\begin{frame}{DeepONet}
+\[G_\theta(a)(x)=\sum_{j=1}^r b_j(a(x_1),\ldots,a(x_m))t_j(x).\] The branch network encodes sampled input; the trunk network encodes output coordinates.
+\vspace{0.6em}
+\begin{block}{Key point}Compare with PCA: the trunk basis is learned jointly with the coefficient map.\end{block}
+\end{frame}
+\begin{frame}{Fourier neural operator}
+\[v_{\ell+1}=\sigma\left(W_\ell v_\ell+\mathcal F^{-1}(R_\ell\mathcal Fv_\ell)\right).\] Here $R_\ell(k)$ mixes channels at retained Fourier modes.
+\vspace{0.6em}
+\begin{block}{Key point}The spectral convolution is global in physical space. Mode truncation can suppress fine-scale structure.\end{block}
+\end{frame}
+\begin{frame}{CNN connection}
+A translation-invariant convolution $Kv(x)=\int k(x-y)v(y)dy$ satisfies $\widehat{Kv}=\widehat k\widehat v$.
+\vspace{0.6em}
+\begin{block}{Key point}FNO layers learn spectral multipliers; local CNNs instead use finite receptive fields per layer.\end{block}
+\end{frame}
+\begin{frame}{Operator evaluation}
+Use held-out functions, resolutions and parameter ranges. Report relative $L^2$ error, derivative error and runtime including training cost.
+\vspace{0.6em}
+\begin{block}{Key point}Compare against numerical solvers and simple linear reduced models. A learned operator is not necessarily faster at small problem sizes.\end{block}
+\end{frame}
+\section{Generative learning and Bayesian inference}
+\begin{frame}{Conditional distributions}
+A latent-variable model defines $p_\theta(u\mid a)=\int p_\theta(u\mid z,a)p(z\mid a)dz$.
+\vspace{0.6em}
+\begin{block}{Key point}The latent variable may represent unresolved variation, but its coordinates need not correspond to physical variables.\end{block}
+\end{frame}
+\begin{frame}{Energy-based models}
+\[p_\theta(u)=Z_\theta^{-1}e^{-E_\theta(u)},\quad Z_\theta=\int e^{-E_\theta(u)}du.\] Differentiating the log likelihood gives $-\nabla E_\theta(u)+\E_{p_\theta}\nabla E_\theta(U)$.
+\vspace{0.6em}
+\begin{block}{Key point}The second expectation is generally expensive. This links Boltzmann machines with statistical mechanics and sampling.\end{block}
+\end{frame}
+\begin{frame}{Variational inference}
+Introduce $q_\phi(z\mid u,a)$. By Bayes' rule, \[\log p_\theta(u\mid a)=\mathcal L+\KL(q_\phi\|p_\theta(z\mid u,a)).\]
+\vspace{0.6em}
+\begin{block}{Key point}Nonnegativity of KL gives the evidence lower bound.\end{block}
+\end{frame}
+\begin{frame}{Deriving the ELBO}
+\[\mathcal L=\E_q\log\frac{p_\theta(u,z\mid a)}{q_\phi(z\mid u,a)}=\E_q\log p_\theta(u\mid z,a)-\KL(q_\phi\|p(z\mid a)).\]
+\vspace{0.6em}
+\begin{block}{Key point}The first term measures reconstruction likelihood, the second regularizes the latent distribution.\end{block}
+\end{frame}
+\begin{frame}{Gaussian latent variables}
+For $q=\mathcal N(\mu,\operatorname{diag}\sigma^2)$ and $p=\mathcal N(0,I)$, \[\KL(q\|p)=\tfrac12\sum_j(\mu_j^2+\sigma_j^2-1-\log\sigma_j^2).\]
+\vspace{0.6em}
+\begin{block}{Key point}Reparameterize $z=\mu+\sigma\odot\epsilon$, $\epsilon\sim\mathcal N(0,I)$, to differentiate Monte Carlo estimates.\end{block}
+\end{frame}
+\begin{frame}{Normalizing flows}
+Let $u=f_\theta(z;a)$ be invertible with equal input and output dimensions. Probability conservation gives $p(u\mid a)du=p_0(z)dz$.
+\vspace{0.6em}
+\begin{block}{Key point}\[\log p(u\mid a)=\log p_0(z)-\log|\det J_f(z)|.\]\end{block}
+\end{frame}
+\begin{frame}{Affine coupling}
+Split $z=(z_1,z_2)$ and set $u_1=z_1$, $u_2=z_2\odot e^{s(z_1,a)}+t(z_1,a)$. The Jacobian is triangular.
+\vspace{0.6em}
+\begin{block}{Key point}Its log absolute determinant is $\sum_j s_j$. Alternating partitions increases expressivity. This is the RealNVP principle.\end{block}
+\end{frame}
+\begin{frame}{Bayesian inverse problems}
+For generic observations $y=Hu+\eta$, with Gaussian noise covariance $\Gamma$, \[p(u\mid y)\propto p(u)\exp[-\tfrac12\|y-Hu\|_{\Gamma^{-1}}^2].\]
+\vspace{0.6em}
+\begin{block}{Key point}A flow can approximate a posterior in a generic inverse problem; compare against analytic Gaussian results or independent sampling.\end{block}
+\end{frame}
+\begin{frame}{Gaussian reference posterior}
+If $u\sim\mathcal N(m,C)$ and $\eta\sim\mathcal N(0,\Gamma)$ independently, complete the square: \[C_p=(C^{-1}+H^T\Gamma^{-1}H)^{-1},\quad m_p=C_p(C^{-1}m+H^T\Gamma^{-1}y).\]
+\vspace{0.6em}
+\begin{block}{Key point}This is an exact calibration benchmark for probabilistic inference.\end{block}
+\end{frame}
+\section{Diffusion and score-based learning}
+\begin{frame}{Forward noising}
+Define $q(u_t\mid u_{t-1})=\mathcal N(\sqrt{1-\beta_t}u_{t-1},\beta_t I)$. Let $\alpha_t=1-\beta_t$ and $\bar\alpha_t=\prod_{j=1}^t\alpha_j$.
+\vspace{0.6em}
+\begin{block}{Key point}Repeated Gaussian composition gives $u_t=\sqrt{\bar\alpha_t}u_0+\sqrt{1-\bar\alpha_t}\epsilon$.\end{block}
+\end{frame}
+\begin{frame}{Noise prediction}
+\[L(\theta)=\E_{t,u_0,\epsilon}\|\epsilon-\epsilon_\theta(u_t,t)\|^2.\] The optimal predictor is $\E[\epsilon\mid u_t,t]$.
+\vspace{0.6em}
+\begin{block}{Key point}This is another application of the conditional expectation theorem from lecture 1.\end{block}
+\end{frame}
+\begin{frame}{Score identity}
+Differentiate the Gaussian mixture $p_t(u)=\int q_t(u\mid u_0)p_0(u_0)du_0$. Then \[\nabla\log p_t(u)=\E[\nabla\log q_t(u\mid u_0)\mid u_t=u].\]
+\vspace{0.6em}
+\begin{block}{Key point}For Gaussian noising the conditional score is $-\epsilon/\sqrt{1-\bar\alpha_t}$.\end{block}
+\end{frame}
+\begin{frame}{Continuous diffusion}
+\[du=f(u,t)dt+g(t)dW_t.\] Applying Ito's formula to a smooth test function and integrating by parts gives \[\partial_t p=-\nabla\cdot(fp)+\tfrac12g^2\Delta p.\]
+\vspace{0.6em}
+\begin{block}{Key point}Assume scalar state-independent diffusion coefficient and suitable boundary behavior.\end{block}
+\end{frame}
+\begin{frame}{Reverse-time process}
+With time running backwards, \[du=[f(u,t)-g(t)^2\nabla\log p_t(u)]dt+g(t)d\overline W_t.\]
+\vspace{0.6em}
+\begin{block}{Key point}A learned score replaces the unknown gradient. The reverse process is a sampling algorithm, not the original physical dynamics.\end{block}
+\end{frame}
+\begin{frame}{Conditional generation}
+Replace the score by $s_\theta(u_t,t,a)$ to learn a conditional distribution. Conditioning may describe a generic observation or input field.
+\vspace{0.6em}
+\begin{block}{Key point}If all inputs uniquely specify the solution, a deterministic solver or surrogate is often preferable.\end{block}
+\end{frame}
+\begin{frame}{Gaussian field benchmark}
+For $u_0\sim\mathcal N(0,C)$, the noised covariance is $C_t=\bar\alpha_t C+(1-\bar\alpha_t)I$.
+\vspace{0.6em}
+\begin{block}{Key point}The exact score is $-C_t^{-1}u_t$. Compare learned scores against this analytic reference.\end{block}
+\end{frame}
+\begin{frame}{Beyond visual quality}
+For generated fields compare means, covariance, spatial correlation, power spectra and held-out predictive scores.
+\vspace{0.6em}
+\begin{block}{Key point}A visually plausible field may have incorrect correlations or violate constraints. Evaluate independent samples and quantify sampling error.\end{block}
+\end{frame}
+\section{Physical consistency and uncertainty}
+\begin{frame}{Physics-informed losses}
+\[L=L_{\rm data}+\lambda_r L_{\rm residual}+\lambda_b L_{\rm boundary}.\] Residual penalties encode known mathematical structure.
+\vspace{0.6em}
+\begin{block}{Key point}A small sampled residual does not necessarily bound solution error without a stability estimate and adequate sampling.\end{block}
+\end{frame}
+\begin{frame}{Residual versus error}
+For a generic linear invertible operator $A$, let $Au=f$ and $r=A\widehat u-f$. Then $\widehat u-u=A^{-1}r$.
+\vspace{0.6em}
+\begin{block}{Key point}\[\|\widehat u-u\|\leq\|A^{-1}\|\|r\|.\] Ill-conditioning can amplify small residuals.\end{block}
+\end{frame}
+\begin{frame}{Uncertainty decomposition}
+For model parameters $\theta$ with a specified posterior, \[\operatorname{Var}(Y\mid x,D)=\E_\theta\operatorname{Var}(Y\mid x,\theta)+\operatorname{Var}_\theta\E[Y\mid x,\theta].\]
+\vspace{0.6em}
+\begin{block}{Key point}The decomposition is model-dependent; it does not automatically include model discrepancy or numerical error.\end{block}
+\end{frame}
+\begin{frame}{Calibration}
+A nominal $1-\alpha$ predictive interval should contain the outcome with that frequency under the evaluation distribution.
+\vspace{0.6em}
+\begin{block}{Key point}Estimate coverage and interval width together. Marginal coverage does not imply conditional coverage for every input.\end{block}
+\end{frame}
+\begin{frame}{Proper scoring rules}
+For scalar forecasts with CDF $F$, \[\mathrm{CRPS}(F,y)=\int_{\R}(F(z)-\mathbf1_{z\geq y})^2dz.\]
+\vspace{0.6em}
+\begin{block}{Key point}For samples $X,X'$ independently from $F$, CRPS equals $\E|X-y|-\tfrac12\E|X-X'|$ when first moments exist.\end{block}
+\end{frame}
+\begin{frame}{Conformal prediction}
+On an exchangeable calibration set, compute residual scores $s_i=|y_i-\widehat y_i|$. Use the order statistic at rank $\lceil(n+1)(1-\alpha)\rceil$, with infinity if rank exceeds $n$.
+\vspace{0.6em}
+\begin{block}{Key point}The resulting interval has finite-sample marginal coverage under exchangeability; distribution shift can invalidate the guarantee.\end{block}
+\end{frame}
+\begin{frame}{Verification and validation}
+Verification asks whether the equations are solved correctly. Validation asks whether the mathematical model adequately represents the intended physical phenomena.
+\vspace{0.6em}
+\begin{block}{Key point}Compare with independent references; track numerical, statistical and model-form errors separately.\end{block}
+\end{frame}
+\begin{frame}{Experimental design}
+Separate training, tuning, calibration and final test realizations. Use grouped splits for correlated trajectories and report variability across seeds.
+\vspace{0.6em}
+\begin{block}{Key point}Ablate architecture, data size and physics penalties. Report failures as well as average errors.\end{block}
+\end{frame}
+\section{Reinforcement learning and research perspectives}
+\begin{frame}{Markov decision processes}
+An MDP is $(\mathcal S,\mathcal A,P,R,\gamma)$. A policy $\pi(a\mid s)$ induces trajectories and return $G_t=\sum_{k\geq0}\gamma^kR_{t+k+1}$.
+\vspace{0.6em}
+\begin{block}{Key point}The goal is sequential decision-making, not approximation of a physical solution operator.\end{block}
+\end{frame}
+\begin{frame}{Bellman equation}
+Condition on the first transition and use $G_t=R_{t+1}+\gamma G_{t+1}$. Then \[V^\pi(s)=\E_\pi[R_{t+1}+\gamma V^\pi(S_{t+1})\mid S_t=s].\]
+\vspace{0.6em}
+\begin{block}{Key point}For bounded rewards and $\gamma<1$, the Bellman operator is a contraction in the sup norm.\end{block}
+\end{frame}
+\begin{frame}{Policy gradient}
+For a finite trajectory distribution $p_\theta(\tau)$, \[\nabla J=\E[ G(\tau)\nabla\log p_\theta(\tau)].\] If transitions are independent of policy parameters, only policy log probabilities contribute.
+\vspace{0.6em}
+\begin{block}{Key point}This connects to likelihood-ratio estimators and Monte Carlo methods. Use generic gridworlds for exercises.\end{block}
+\end{frame}
+\begin{frame}{Model-based learning}
+A probabilistic transition model describes $p(s'\mid s,a)$; a policy describes $\pi(a\mid s)$. They are distinct statistical objects.
+\vspace{0.6em}
+\begin{block}{Key point}Learned model errors can accumulate. Discuss this in abstract environments rather than operational nuclear systems.\end{block}
+\end{frame}
+\begin{frame}{Method selection}
+Deterministic forward map: numerical solver or operator surrogate. Uncertain outputs: conditional density. Inverse problem: Bayesian inference. Sequential decisions: RL.
+\vspace{0.6em}
+\begin{block}{Key point}Choose the simplest baseline that answers the scientific question. More expressive models are not automatically better.\end{block}
+\end{frame}
+\begin{frame}{Student project A}
+Compare PCA and autoencoders on generic periodic diffusion snapshots. Measure reconstruction and held-out trajectory errors as latent dimension varies.
+\vspace{0.6em}
+\begin{block}{Key point}Include SVD baseline, multiple seeds and independent initial fields.\end{block}
+\end{frame}
+\begin{frame}{Student project B}
+Compare deterministic regression and a conditional generative model on synthetic Gaussian fields with partial observations.
+\vspace{0.6em}
+\begin{block}{Key point}Use the exact Gaussian posterior to evaluate calibration, covariance and predictive scores.\end{block}
+\end{frame}
+\begin{frame}{Student project C}
+Compare neural operator architectures on a generic PDE benchmark and investigate grid transfer.
+\vspace{0.6em}
+\begin{block}{Key point}Include numerical reference solutions, computational cost and error versus resolution.\end{block}
+\end{frame}
+\begin{frame}{Conclusions}
+Scientific ML combines numerical analysis, probability, optimization and physical modelling. Generative learning is useful when the target is a distribution; operator learning when the target is a solution map.
+\vspace{0.6em}
+\begin{block}{Key point}Independent validation is essential. RL is complementary and addresses a different objective.\end{block}
+\end{frame}
+\begin{frame}{Course resources}
+\small
+\url{https://github.com/CompPhysics/AdvancedMachineLearning}
+\par\medskip
+\url{https://github.com/EducationalMaterialUiO/MachineLearningUiO}
+\par\medskip
+\url{https://educationalmaterialuio.github.io/MachineLearningUiO/}
+\par\medskip
+Topic alignment follows the proposed course outline; exact textbook chapter numbers are not asserted.
+\end{frame}
+\begin{frame}{References: operators and scientific ML}
+\small
+\begin{itemize}
+\item Raissi et al., J. Comput. Phys. 378, 686 (2019). \href{https://doi.org/10.1016/j.jcp.2018.10.045}{PINNs}.
+\item Lu et al., Nat. Mach. Intell. 3, 218 (2021). \href{https://doi.org/10.1038/s42256-021-00302-5}{DeepONet}.
+\item Li et al., ICLR (2021). \href{https://arxiv.org/abs/2010.08895}{Fourier neural operator}.
+\item Kovachki et al., JMLR 24 (2023). \href{https://jmlr.org/papers/v24/21-1524.html}{Neural operators}.
+\item Karniadakis et al., Nat. Rev. Phys. 3, 422 (2021). Physics-informed machine learning.
+\end{itemize}
+\end{frame}
+\begin{frame}{References: probabilistic learning}
+\small
+\begin{itemize}
+\item Kingma and Welling, ICLR (2014). \href{https://arxiv.org/abs/1312.6114}{Auto-Encoding Variational Bayes}.
+\item Papamakarios et al., JMLR 22 (2021). \href{https://jmlr.org/papers/v22/19-1028.html}{Normalizing flows}.
+\item Ho et al., NeurIPS (2020). \href{https://arxiv.org/abs/2006.11239}{DDPM}.
+\item Song et al., ICLR (2021). \href{https://arxiv.org/abs/2011.13456}{Score-based SDEs}.
+\item Sutton and Barto, Reinforcement Learning: An Introduction, 2nd ed. (2018).
+\end{itemize}
+\end{frame}
+\end{document}

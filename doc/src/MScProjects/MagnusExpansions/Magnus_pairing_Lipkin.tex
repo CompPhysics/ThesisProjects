@@ -1,0 +1,840 @@
+\documentclass[aspectratio=169,10pt]{beamer}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern,amsmath,amssymb,bm,booktabs,graphicx,array}
+\usepackage{quantikz}
+\definecolor{Ink}{HTML}{12263A}
+\definecolor{Teal}{HTML}{008C95}
+\definecolor{Rust}{HTML}{C25B3A}
+\definecolor{Pale}{HTML}{F1F6F8}
+\setbeamercolor{normal text}{fg=Ink,bg=white}
+\setbeamercolor{structure}{fg=Teal}
+\setbeamercolor{frametitle}{fg=Ink}
+\setbeamercolor{title}{fg=Ink}
+\setbeamercolor{block title}{fg=white,bg=Teal}
+\setbeamercolor{block body}{fg=Ink,bg=Pale}
+\setbeamercolor{alerted text}{fg=Rust}
+\setbeamertemplate{navigation symbols}{}
+\setbeamertemplate{itemize items}[circle]
+\setbeamertemplate{footline}{\hspace{.035\paperwidth}\scriptsize Magnus benchmarks\hfill\insertframenumber\,/\,\inserttotalframenumber\hspace{.035\paperwidth}\vspace{.025\paperheight}}
+\setbeamersize{text margin left=7mm,text margin right=7mm}
+\setbeamerfont{frametitle}{size=\Large,series=\bfseries}
+\setbeamerfont{title}{size=\LARGE,series=\bfseries}
+\renewcommand{\ket}[1]{\lvert#1\rangle}
+\renewcommand{\bra}[1]{\langle#1\rvert}
+\newcommand{\ad}{\operatorname{ad}}
+\newcommand{\Mtwo}{\mathrm{M2}}
+\newcommand{\Ezero}{E_0}
+\newcommand{\citetiny}[1]{{\par\vfill\scriptsize\color{gray}#1}}
+\title{Magnus operators on qubits}
+\subtitle{Pairing and Lipkin: rank feedback, segmented flow and circuit costs}
+\author{Magnus IMSRG(2), full-unitary state preparation, and exact diagonalization}
+\date{1 December 2026}
+\begin{document}
+
+\begin{frame}
+\titlepage
+\vspace{-5mm}
+\begin{center}\small Reproducible eight-qubit benchmarks with a self-contained Jupyter notebook\end{center}
+\end{frame}
+
+\begin{frame}{The question: what changes when we keep the full exponential?}
+Start with the \emph{same} approximate anti-Hermitian operator $\Omega_2$.
+\begin{align*}
+E_{\Mtwo}&=\bra\Phi\operatorname{BCH}_2(\Omega_2,H_0)\ket\Phi,\\
+E_U&=\bra\Phi e^{\Omega_2}H_0e^{-\Omega_2}\ket\Phi,\\
+\Ezero&=\min\operatorname{spec}(H_0)\quad\text{in the specified particle sector}.
+\end{align*}
+\begin{block}{A controlled comparison}
+$E_U-E_{\Mtwo}$ isolates the effect of recursively truncating the BCH commutators for this fixed $\Omega_2$. It does not isolate errors already present in $\Omega_2$.
+\end{block}
+\end{frame}
+
+\begin{frame}{The hybrid workflow implemented here}
+\begin{enumerate}
+\item Construct a fermionic Hamiltonian and choose a Slater reference.
+\item Compute $\Omega_2$ with a classical Magnus-IMSRG(2) flow.
+\item Evaluate a recursively truncated BCH energy.
+\item Prepare $e^{-\Omega_2}\ket\Phi$ with an exact matrix exponential and with Pauli-rotation circuits.
+\item Compare energies, variances, and overlaps with exact diagonalization.
+\end{enumerate}
+\medskip
+All circuits run as \alert{noiseless classical statevector simulations}. The notebook provides an executable quantum-circuit prototype, with no claim of hardware advantage.
+\end{frame}
+
+\begin{frame}{The pairing Hamiltonian and its convention}
+\[
+H_P=\sum_{p=0}^{L-1}pd\,(n_{p\uparrow}+n_{p\downarrow})
+-g\sum_{p,q=0}^{L-1}P_p^\dagger P_q,
+\qquad P_p^\dagger=a_{2p}^\dagger a_{2p+1}^\dagger.
+\]
+\begin{itemize}
+\item $L=4$ doubly degenerate levels, $A=4$ particles, $d=1$.
+\item The interaction includes the diagonal terms $p=q$.
+\item Reference: the two lowest levels are doubly occupied.
+\item Sweep: $0\leq g/d\leq0.5$ in steps of $0.05$.
+\item Full fixed-$A$ space: $\binom84=70$ determinants.
+\item Independent seniority-zero reference: $\binom42=6$ pair configurations.
+\end{itemize}
+\begin{alertblock}{Coupling normalization}
+Our $g$ is half the coupling in conventions with $-g/2\sum_{pq}P_p^\dagger P_q$.
+\end{alertblock}
+\citetiny{Hergert et al., arXiv:1612.08315, pairing-model discussion.}
+\end{frame}
+
+\begin{frame}{The Lipkin Hamiltonian and its reference}
+\[
+H_L=\epsilon J_z-\frac{\epsilon\chi}{2(N-1)}(J_+^2+J_-^2),
+\quad J_+=\sum_{p=0}^{N-1}a_{p+N}^\dagger a_p,
+\quad J_z=\frac12\sum_p(n_{p+N}-n_p).
+\]
+\begin{itemize}
+\item $N=4$ fermions, $2N=8$ orbitals, $\epsilon=1$.
+\item Reference: all four lower-shell orbitals occupied.
+\item Sweep: $0\leq\chi\leq1.5$ in steps of $0.1$.
+\item Exact comparison in the 70-dimensional four-particle space.
+\item Independent $j=N/2=2$ spin representation has dimension five.
+\end{itemize}
+\medskip
+The thermodynamic mean-field scale is $\chi=1$. Here the finite system has a smooth crossover. We retain the original reference throughout the sweep.
+\end{frame}
+
+\begin{frame}{Normal ordering defines the many-body truncation}
+Relative to the fixed determinant $\ket\Phi$,
+\[
+H=E+\sum_{pq}f_{pq}\{a_p^\dagger a_q\}
++\frac14\sum_{pqrs}\Gamma_{pqrs}\{a_p^\dagger a_q^\dagger a_s a_r\}
++W^{(3)}+\cdots .
+\]
+\[
+P_2H=E+f+\Gamma,\qquad [A,B]_2=P_2[A,B].
+\]
+\begin{itemize}
+\item Complete all fermionic contractions before dropping residual three- and higher-body terms.
+\item The projection acts on normal-ordered operators before forming fixed-particle-sector matrices.
+\item For Lipkin, truncate by \emph{fermionic rank}, not by degree in $J_x,J_y,J_z$.
+\item The subscript 2 labels body rank, not Magnus-expansion order.
+\end{itemize}
+\end{frame}
+
+\begin{frame}{A compact implementation of reference normal ordering}
+Introduce particle-hole quasiparticles:
+\[
+b_p=\begin{cases}a_p,&p\text{ empty in }\Phi,\\a_p^\dagger,&p\text{ occupied in }\Phi.\end{cases}
+\qquad b_p\ket\Phi=0.
+\]
+\begin{itemize}
+\item Use $b_pb_q^\dagger=\delta_{pq}-b_q^\dagger b_p$ recursively.
+\item Canonical order: increasing creators, decreasing annihilators.
+\item Retain strings of length 0, 2, or 4 after normal ordering.
+\item Build sparse commutator structure constants once for each model.
+\end{itemize}
+\begin{center}
+\begin{tabular}{lrr}\toprule
+Model & Retained monomials & Nonzero commutator coefficients\\\midrule
+Pairing & 41 & 176\\
+Lipkin & 61 & 366\\\bottomrule
+\end{tabular}
+\end{center}
+The small basis sizes follow from the symmetries of these Hamiltonians.
+\end{frame}
+
+\begin{frame}{The single-exponential Magnus equations}
+Our convention is $U=e^\Omega$, $\dot U=\eta U$, and $H(s)=UH_0U^\dagger$.
+\[
+\frac{d\Omega_2}{ds}=\sum_{k\geq0}\frac{B_k}{k!}\ad_{\Omega_2,2}^{k}(\eta),
+\qquad \ad_{\Omega,2}(X)=[\Omega,X]_2.
+\]
+\[
+\dot\Omega_2=\eta-\frac12[\Omega_2,\eta]_2
++\frac1{12}[\Omega_2,[\Omega_2,\eta]_2]_2
+-\frac1{720}\ad_{\Omega_2,2}^{4}(\eta)+\cdots .
+\]
+\begin{itemize}
+\item Bernoulli terms through $k=8$ by default, through $k=12$ for refinement.
+\item Recompute $H_2(s)$ from a recursively projected BCH series at each ODE evaluation.
+\item Integrate with DOP853 and monitor decoupling explicitly.
+\end{itemize}
+\citetiny{Morris, Parzuchowski and Bogner, Phys. Rev. C 92, 034331 (2015). Sign conventions for $U$ and $\eta$ must be kept consistent.}
+\end{frame}
+
+\begin{frame}{Keep four meanings of order separate}
+\begin{center}
+\begin{tabular}{p{.26\textwidth}p{.61\textwidth}}\toprule
+Quantity & Meaning\\\midrule
+$\Omega_{\leq2}$ & Retained normal-ordered fermionic body rank\\[2mm]
+$\Omega^{[p]}$ & Local propagator method with global order $p$\\[2mm]
+Bernoulli cutoff $k_{\max}$ & Number of nested adjoints in the differential equation for $\Omega$\\[2mm]
+Circuit order & First-order or symmetric product approximation to a chosen exponential\\\bottomrule
+\end{tabular}
+\end{center}
+BCH-series termination is an additional numerical tolerance.
+\[
+\dot U=\eta U,\quad H=UH_0U^\dagger,\quad |\psi\rangle=U^\dagger|\Phi\rangle.
+\]
+Keep these conventions when translating either reference.
+\end{frame}
+
+
+\begin{frame}{The exact chronological product and state preparation}
+For $\dot U=\eta U$, let $U_j$ propagate the interval $[s_{j-1},s_j]$:
+\[
+U(s_m)=U_m\cdots U_2U_1,\qquad
+U^\dagger|\Phi\rangle=U_1^\dagger U_2^\dagger\cdots U_m^\dagger|\Phi\rangle.
+\]
+\begin{itemize}
+\item If the local Magnus series converges, $U_j=\exp\Omega_j$.
+\item Prepare the inverse of the last forward factor first.
+\item Replacing the product by $\exp(\sum_j\Omega_j)$ loses BCH terms.
+\item A noncommuting two-factor test checks signs and application order in the notebook.
+\end{itemize}
+\begin{block}{Two separate approximations}
+Approximating each $U_j$ in flow time differs from compiling its chosen exponential into Pauli rotations.
+\end{block}
+\citetiny{BCOR, Sec. 5.4, Eq. (240); EFMQ v2, Sec. 1.2.}
+\end{frame}
+
+
+\begin{frame}{The imaginary-time generator}
+For one- and two-particle--hole excitations $X_\mu\ket\Phi=\ket{\Phi_\mu}$,
+\[
+\eta=\sum_\mu\operatorname{sgn}(\Delta_\mu)H_{\mu0}X_\mu-\mathrm{H.c.},
+\qquad
+\Delta_\mu=\bra{\Phi_\mu}H_2\ket{\Phi_\mu}-\bra\Phi H_2\ket\Phi.
+\]
+\begin{itemize}
+\item Anti-Hermitian by construction.
+\item Uses diagonal determinant energy differences, including interaction contributions.
+\item Avoids dividing by small denominators.
+\item Stop when the norm of retained reference-to-excitation coefficients is below $10^{-9}$.
+\end{itemize}
+\begin{block}{Decoupling is checked in two different ways}
+The retained excitation norm tests the truncated flow. The variance of $H_0$ in $e^{-\Omega_2}\ket\Phi$ tests the actual state.
+\end{block}
+\citetiny{Hergert et al., arXiv:1612.08315, Sec. 10.3.4.3.}
+\end{frame}
+
+\begin{frame}{Direct-flow IMSRG(2) supplies an additional control}
+Direct integration uses
+\[
+\dot H_2=[\eta(H_2),H_2]_2.
+\]
+The Magnus implementation uses $H_2=\operatorname{BCH}_2(\Omega_2,H_0)$.
+\begin{itemize}
+\item Exact commutators give equivalent descriptions when the series converge.
+\item The projected bracket generally violates the Jacobi identity.
+\item Therefore the two truncated computational schemes can differ, even with tight numerical tolerances.
+\end{itemize}
+\medskip
+At pairing $g/d=0.5$:
+\[
+E_{\rm direct}=0.540945211,\qquad E_{\Mtwo}=0.536975885.
+\]
+We report this difference separately from the same-$\Omega$ comparison.
+\citetiny{Heinz, arXiv:2601.16133 (2026), discussion of computational schemes after many-body truncation.}
+\end{frame}
+
+\begin{frame}{A discarded-rank expression for the Jacobi defect}
+Let $P=P_2$, $Q=1-P$, and $A,B,C$ be retained operators.
+\[
+[A,B]_P=P[A,B],\qquad
+J_P(A,B,C)=\sum_{\rm cyc}[A,[B,C]_P]_P.
+\]
+Projecting the exact Jacobi identity gives
+\[
+\boxed{J_P(A,B,C)=-P\sum_{\rm cyc}[A,Q[B,C]].}
+\]
+\begin{itemize}
+\item Discarded operators can return to the retained space.
+\item This is an algebraic defect, not an ODE-tolerance error.
+\item Explicit nonzero monomial witnesses were verified for both model algebras.
+\end{itemize}
+\medskip
+The witness is an existence test; its norm is not an energy-error bound.
+\end{frame}
+
+\begin{frame}{Independent exact references check the model construction}
+\begin{center}
+\begin{tabular}{lccc}\toprule
+Model & Fermionic $A=4$ sector & Independent representation & Dimension\\\midrule
+Pairing & 70 determinants & Seniority-zero hard-core pairs & 6\\
+Lipkin & 70 determinants & $j=N/2$ angular momentum & 5\\\bottomrule
+\end{tabular}
+\end{center}
+\medskip
+For the $N=4$ Lipkin model at the positive couplings used here,
+\[
+E_0=-\sqrt{4+\frac43\chi^2}\quad (\epsilon=1).
+\]
+\begin{itemize}
+\item Independent reduced matrices reproduce all scanned ground-state energies.
+\item Largest disagreement with full-sector diagonalization: $2.7\times10^{-15}$.
+\item The agreement is checked numerically, rather than assumed from symmetry alone.
+\end{itemize}
+\end{frame}
+
+\begin{frame}{From the Magnus operator to a qubit state}
+\[
+\ket{\Psi_\Omega}=e^{-\Omega_2}\ket\Phi,
+\qquad K=i\Omega_2=K^\dagger,
+\qquad e^{-\Omega_2}=e^{+iK}.
+\]
+\begin{itemize}
+\item Jordan--Wigner encoding: one qubit per physical orbital.
+\item Qubit $p$ is the least-significant-bit-indexed occupation of orbital $p$.
+\item Converting particle-hole states requires an XOR of reference bits \emph{and} a fermionic phase.
+\item Reference preparation uses $X$ gates on occupied orbitals.
+\item All subsequent circuit calculations use the full 256-dimensional register.
+\end{itemize}
+The exact full-register exponential is checked against the fixed-particle-sector result.
+\end{frame}
+
+\begin{frame}{Pauli rotations implement the approximate generator}
+Decompose $K=\sum_{\ell=1}^{M} k_\ell P_\ell$ and approximate $e^{iK}$.
+\[
+V_1(r)=\left(\prod_\ell e^{ik_\ell P_\ell/r}\right)^r,
+\]
+\[
+V_2(r)=\left[
+\left(\prod_\ell e^{ik_\ell P_\ell/(2r)}\right)
+\left(\prod_{\ell\ \mathrm{reversed}} e^{ik_\ell P_\ell/(2r)}\right)
+\right]^r.
+\]
+\begin{itemize}
+\item The code specifies an explicit gate-application order.
+\item Compare with the fixed target $e^{-\Omega_2}\ket\Phi$.
+\item Track infidelity, energy displacement, and particle-number leakage.
+\item Verify the Pauli reconstruction of $K$ before simulating the circuits.
+\end{itemize}
+\end{frame}
+
+\begin{frame}{An elementary circuit for one Pauli exponential}
+Example: $e^{i\theta X_0Y_1Z_2}$. Basis changes turn $X,Y$ into $Z$.
+\begin{center}
+\resizebox{.97\textwidth}{!}{
+\begin{quantikz}[row sep=0.35cm,column sep=0.18cm]
+\lstick{$q_0$}&\gate{H}&\qw&\ctrl{1}&\qw&\qw&\qw&\ctrl{1}&\gate{H}&\qw&\qw\\
+\lstick{$q_1$}&\gate{S^\dagger}&\gate{H}&\targ{}&\ctrl{1}&\qw&\ctrl{1}&\targ{}&\gate{H}&\gate{S}&\qw\\
+\lstick{$q_2$}&\qw&\qw&\qw&\targ{}&\gate{R_z(-2\theta)}&\targ{}&\qw&\qw&\qw&\qw
+\end{quantikz}}
+\end{center}
+\begin{itemize}
+\item A weight-$w$ string needs $2(w-1)$ CNOTs with this parity ladder.
+\item The notebook contains both the gate compiler and an elementary-gate simulator.
+\item Random-state tests and complete symmetric-step tests agree with analytic Pauli rotations.
+\end{itemize}
+\end{frame}
+
+\begin{frame}{Three approximation errors require three diagnostics}
+\begin{center}
+\begin{tabular}{>{\raggedright\arraybackslash}p{.23\textwidth}>{\raggedright\arraybackslash}p{.32\textwidth}>{\raggedright\arraybackslash}p{.34\textwidth}}\toprule
+Source & Controlled comparison & Diagnostic\\\midrule
+Recursive BCH rank truncation & Same $\Omega_2$, two transformations & $E_U-E_{\Mtwo}$\\[2mm]
+Approximate generator & Exact $e^{-\Omega_2}$ against exact ground state & $E_U-E_0$, variance, overlap\\[2mm]
+Circuit product formula & $V_r\ket\Phi$ against $e^{-\Omega_2}\ket\Phi$ & Infidelity and energy displacement\\\bottomrule
+\end{tabular}
+\end{center}
+\medskip
+ODE, Bernoulli-series, and BCH-series errors are tested independently by numerical refinement.
+\end{frame}
+
+\begin{frame}{Energies across both coupling sweeps}
+\begin{center}\includegraphics[height=.77\textheight]{figures/energy_comparison.pdf}\end{center}
+\end{frame}
+
+\begin{frame}{Selected numerical results}
+\small
+\begin{center}
+\input{results_table.tex}
+\end{center}
+\medskip
+\begin{itemize}
+\item The two approximation columns use the same $\Omega_2$ at each point.
+\item Energies use $d=1$ for pairing and $\epsilon=1$ for Lipkin.
+\item $E_U$ obeys a variational bound. $E_{\Mtwo}$ can lie below the exact energy.
+\item Improved accuracy of $E_U$ is a numerical result at some couplings, not a theorem.
+\end{itemize}
+\end{frame}
+
+\begin{frame}{State quality reveals errors hidden by truncated decoupling}
+\begin{center}\includegraphics[width=.97\textwidth]{figures/state_quality.pdf}\end{center}
+\[
+\sigma_H^2=\bra{\Psi_\Omega}H_0^2\ket{\Psi_\Omega}-E_U^2,
+\qquad F_0=\sum_{a\in\text{ground space}}|\langle E_a|\Psi_\Omega\rangle|^2.
+\]
+The code sums over a degenerate ground eigenspace if necessary.
+\end{frame}
+
+\begin{frame}{A converged truncated flow need not produce an exact eigenstate}
+\begin{center}\includegraphics[width=.97\textwidth]{figures/flow_diagnostics.pdf}\end{center}
+The retained excitation norm reaches $10^{-9}$, while the energy still differs from exact diagonalization. The full-unitary state variance remains nonzero.
+\end{frame}
+
+\begin{frame}{Strong Lipkin coupling provides a counterexample to automatic improvement}
+For $N=4$, $\chi=1.5$, and the fixed lower-shell reference,
+\[
+E_0=-2.645751311,\quad E_{\Mtwo}=-3.000000000,\quad E_U=-2.178790816.
+\]
+\begin{columns}[T]
+\column{.47\textwidth}
+\begin{block}{Magnus IMSRG(2)}
+Absolute energy error: $0.35425$.\\
+Retained off-diagonal norm: $10^{-9}$.
+\end{block}
+\column{.49\textwidth}
+\begin{block}{Full exponential of the same operator}
+Absolute energy error: $0.46696$.\\
+Ground-state overlap: $0.83129$.
+\end{block}
+\end{columns}
+\medskip
+Exact implementation restores the full action of this approximate generator. It does not repair the generator or guarantee a better energy.
+\end{frame}
+
+\begin{frame}{The Pauli circuits converge to the intended unitary target}
+\begin{center}\includegraphics[width=.97\textwidth]{figures/circuit_convergence.pdf}\end{center}
+\small Infidelity is relative to the exact $e^{-\Omega_2}$ target. Values below $5\times10^{-15}$ are omitted from logarithmic plots. Model symmetry can improve the observed order relative to generic bounds.
+\end{frame}
+
+\begin{frame}{Resource counts for the explicit product formula}
+\begin{center}
+\begin{tabular}{lrrrr}\toprule
+Model & Qubits & Pauli terms & Rotations/step & CNOTs/step\\\midrule
+Pairing, $g/d=0.5$ & 8 & 48 & 96 & 576\\
+Lipkin, $\chi=1$ & 8 & 48 & 96 & 832\\\bottomrule
+\end{tabular}
+\end{center}
+\begin{itemize}
+\item One step means a complete symmetric second-order step.
+\item Counts are unoptimized and retain both halves of the symmetric sequence.
+\item Total counts scale with the number of steps $r$.
+\item Assume all-to-all connectivity. Routing and rotation synthesis are excluded.
+\item Energy-measurement shots and the classical flow cost are excluded.
+\item Measured particle-number leakage is below $10^{-30}$ in these examples.
+\end{itemize}
+Individual Pauli rotations need not conserve particle number for a general decomposition.
+\end{frame}
+
+\begin{frame}{Validation separates numerical precision from model accuracy}
+\begin{itemize}
+\item 100 random fermion words agree with independent dense CAR matrices.
+\item A nonzero three-body commutator remainder validates the rank projection.
+\item Independent exact spectra agree to $2.7\times10^{-15}$ over 27 points.
+\item Maximum unitary defect in the scanned particle sectors: $1.1\times10^{-15}$.
+\item Elementary Pauli-rotation compiler error: below $7\times10^{-16}$.
+\item Full circuit steps agree with direct Pauli-rotation simulation.
+\end{itemize}
+\begin{block}{Refinement at the most demanding included couplings}
+Tighter integration and BCH tolerances, smaller steps, and Bernoulli order 12 change $E_U$ by at most $2.2\times10^{-9}$, far below the displayed many-body errors.
+\end{block}
+\end{frame}
+
+\begin{frame}{What this benchmark establishes, and what remains open}
+\begin{itemize}
+\item A normal-ordered two-body Magnus operator can be converted to a verified qubit circuit.
+\item Retaining its full exponential changes the result relative to recursive NO2B BCH truncation.
+\item Full-unitary state preparation is variational when evaluated with the original Hamiltonian in the preserved sector.
+\item Accuracy can improve or worsen, depending on the approximate generator.
+\item Dense matrices and full-register Pauli decomposition grow exponentially.
+\item Hardware noise, measurements, and a scalable quantum implementation of the flow itself remain future work.
+\end{itemize}
+\end{frame}
+
+\begin{frame}{The original benchmark and extensions are reproducible}
+\begin{itemize}
+\item Open \texttt{Magnus\_pairing\_Lipkin.ipynb} and run all cells.
+\item Dependencies: Python, NumPy, SciPy, Matplotlib, and a Jupyter kernel.
+\item No quantum software framework is required.
+\item The executed notebook includes figures, tables, and successful assertions.
+\item CSV files preserve the original 27 points plus the extension diagnostics.
+\item \texttt{validation\_summary.json} records checks and package versions.
+\item The two modules in \texttt{src/} mirror the embedded notebook algorithms.
+\end{itemize}
+\medskip
+Change the model factories and sweep arrays to extend the study. Increasing the number of orbitals increases the exact-validation cost rapidly.
+\end{frame}
+
+
+\begin{frame}{Three extensions are now implemented}
+\begin{enumerate}
+\item \textbf{Fixed-generator feedback:} normal-ordered ranks through nested order 10; rank-3 and rank-4 feedback controls.
+\item \textbf{Temporal controls:} recorded direct-flow generators, full-matrix ODE, GL4, CF4, and self-consistent segments.
+\item \textbf{Circuit costs:} inverse segment products and the original single exponential at matched target infidelity.
+\end{enumerate}
+\medskip
+Four representative points: pairing $g/d=0.25,0.5$ and Lipkin $\chi=0.5,1.5$. Circuit and self-consistent controls focus on the stronger point of each model.
+\begin{block}{Evidence rather than an automatic correction}
+Keep exact energies, variances and overlaps visible. Better time integration or a closer circuit approximation need not improve the many-body target.
+\end{block}
+\end{frame}
+
+\begin{frame}{Higher nested orders partly cancel cubic scalar feedback}
+\small
+\begin{center}\input{extension_rank_table.tex}\end{center}
+\medskip
+\begin{itemize}
+\item $\delta E_1=\delta E_2=0$; the first allowed scalar term is cubic in $\Omega$.
+\item The complete gap is $E_U-E_{\mathrm{M2}}$ for the same fixed generator.
+\item Unrestricted polynomials are checked against dense matrices through order 10.
+\item A separate 60-term matrix series recovers the full gap within $10^{-10}$.
+\end{itemize}
+\alert{The cubic term alone overestimates the full feedback at all four points.}
+\citetiny{New run: \texttt{20261201\_sections7\_8\_final}; notebook Section 13. Energy units: $d=1$ or $\epsilon=1$.}
+\end{frame}
+
+\begin{frame}{Cumulative feedback makes the cancellations visible}
+\begin{center}\includegraphics[height=.79\textheight]{figures/rank_feedback.pdf}\end{center}
+\end{frame}
+
+\begin{frame}{Intermediate ranks carry different operator contributions}
+\begin{center}\includegraphics[width=.98\textwidth]{figures/rank_norms.pdf}\end{center}
+\small Each term includes $1/n!$. Norms refer to the 70-dimensional particle sector; coefficient norms and monomial counts are also recorded in the CSV files.
+\end{frame}
+
+\begin{frame}{Selected feedback corrections keep the generator fixed}
+\small
+\begin{center}\input{extension_rankcap_table.tex}\end{center}
+\[
+E_{\mathrm{corr},R}^{(10)}=E_{\mathrm{M2}}+
+\sum_{n=1}^{10}\left(E_n^{(R)}-E_n^{(2)}\right),\qquad R=3,4.
+\]
+\begin{itemize}
+\item Project intermediate normal-ordered operators onto rank $\le R$.
+\item These are finite-series scalar corrections, not IMSRG(3)/(4) generators.
+\item They do not define a corrected quantum state or a variational bound.
+\item Assess their distance to the same-$\Omega$ target separately from exact diagonalization.
+\end{itemize}
+\end{frame}
+
+\begin{frame}{One recorded history, two evolution spaces}
+\[
+\dot H_2=[\eta(H_2),H_2]_2\quad\Longrightarrow\quad\text{store }\eta(s).
+\]
+\begin{columns}[T]
+\column{.48\textwidth}
+\begin{block}{Full particle-sector space}
+$\dot U=\eta(s)U$.\\
+Compare GL4 and CF4 with a refined full-matrix ODE.\\
+Measure $U^\dagger|\Phi\rangle$ with $H_0$.
+\end{block}
+\column{.48\textwidth}
+\begin{block}{Retained coefficient space}
+$\dot h=L_{\eta(s)}h$.\\
+Compare matrix GL4 and CF4 with the stored direct-flow coefficients.\\
+Track projected spectral drift.
+\end{block}
+\end{columns}
+\medskip
+Generators are prescribed during these controls. Portable NPZ files store interpolation coefficients, samples, and integration settings; replay is checked numerically.
+\end{frame}
+\begin{frame}{A fourth-order local reference for a prescribed history}
+For smooth $A(s)=\eta(s)$, choose two Gauss nodes:
+\[
+A_{1,2}=A\!\left(s_j+\left(\frac12\mp\frac{\sqrt3}{6}\right)h\right).
+\]
+Then
+\[
+\Omega_j^{[4]}=\frac h2(A_1+A_2)-\frac{\sqrt3h^2}{12}[A_1,A_2],\qquad
+U_j=e^{\Omega_j^{[4]}}.
+\]
+\begin{itemize}
+\item Use exact commutators for the reference calculation.
+\item Two-body samples can generate three-body terms in this exponent.
+\item For self-consistent SRG, accurate stage generators are needed; endpoint reuse is not fourth order.
+\end{itemize}
+Check smoothness when the imaginary-time generator's gap signs change.
+\vfill\scriptsize BCOR, Eq. (254), p. 205; nonlinear qualification: Sec. 5.9.1, p. 220.
+\end{frame}
+
+
+\begin{frame}{The implemented fourth-order commutator-free step}
+\[
+U_j^{\mathrm{CF4}}=e^{h(aA_1+bA_2)}e^{h(bA_1+aA_2)},
+\quad a=\frac{3-2\sqrt3}{12},\quad b=\frac{3+2\sqrt3}{12}.
+\]
+\[
+2(a+b)=1,\qquad \frac{a^2-b^2}{2}=-\frac{\sqrt3}{12}.
+\]
+\begin{itemize}
+\item Each exponent is a two-body linear combination of sampled generators.
+\item The logarithm of their product can contain higher-body ranks.
+\item Full-space and coefficient-space propagation use their respective matrices.
+\item Stored-history and self-consistent SRG versions are now implemented.
+\end{itemize}
+\citetiny{BCOR Sec. 5.8.2. Coefficients checked independently: constant-generator limit, fourth-order matching, and numerical refinement.}
+\end{frame}
+\begin{frame}{What a convergence criterion does and does not establish}
+For the exact bounded-matrix equation, a sufficient local condition is
+\[
+\int_{s_j}^{s_{j+1}}\|\eta(s)\|_2\,ds<\pi.
+\]
+\begin{itemize}
+\item It guarantees convergence of the exact local Magnus series.
+\item It is not necessary; violating it does not prove divergence.
+\item It does not bound many-body truncation errors or restore Jacobi.
+\item The endpoint norm $\|\Omega\|$ is not this integral criterion.
+\end{itemize}
+\medskip
+Separately, $z/(e^z-1)$ has nonzero singularities at $\pm2\pi i$. Monitor Bernoulli terms and the actual retained map $L_\Omega$ independently of BCH termination.
+\vfill\scriptsize BCOR, Sec. 2.7.3, Theorem 9 (journal p. 169).
+\end{frame}
+
+
+\begin{frame}{Fourth-order convergence along the recorded SRG histories}
+\begin{center}\includegraphics[width=.98\textwidth]{figures/history_convergence.pdf}\end{center}
+\small Errors use the same stored history. Full-$U$ error is a spectral norm; retained-coefficient error is a Euclidean norm. Refining time steps does not remove rank truncation.
+\end{frame}
+
+\begin{frame}{Spectrum preservation and state quality test different properties}
+\small
+\begin{center}\input{extension_history_table.tex}\end{center}
+\begin{itemize}
+\item Full unitary conjugation preserves the spectrum to numerical precision.
+\item The projected direct-flow Hamiltonian can have a different spectrum.
+\item Pairing's recorded-history target has a slightly lower energy here.
+\item The strong-Lipkin state remains far from the exact ground state.
+\end{itemize}
+\citetiny{Norm-integral estimates, segment maxima, unitarity, spectral drift, variance and overlap are recorded separately. Quadrature estimates are not certified convergence bounds.}
+\end{frame}
+
+\begin{frame}{Self-consistent CF4 needs accurate nonlinear stages}
+At each step, starting from the current approximate retained coefficients:
+\begin{enumerate}
+\item Solve a short direct-NO2B flow accurately to the two Gauss nodes.
+\item Evaluate the stage generators $\eta_1,\eta_2$.
+\item Apply the CF4 exponentials in retained coefficient space.
+\item Apply the same generator factors in the full particle-sector space.
+\end{enumerate}
+\begin{block}{A deliberately costly control}
+This stage-resolved construction counts all short-flow RHS evaluations. It is not an inexpensive two-evaluation nonlinear solver.
+\end{block}
+An exponential midpoint update provides an independent second-order comparison. Final retained residuals are reported rather than inferred from the prescribed final time.
+\end{frame}
+
+\begin{frame}{Use an intermediate time to expose the integration order}
+\begin{center}\includegraphics[width=.98\textwidth]{figures/self_consistent_order.pdf}\end{center}
+\small At $s=1$, midpoint approaches second order and CF4 approaches fourth order. Final Lipkin decoupling can hide temporal errors through symmetry and attraction to the same endpoint.
+\end{frame}
+
+\begin{frame}{Match each circuit to its own verified target}
+\begin{enumerate}
+\item Select the first tested segmented target with $\|U-U_{\rm ODE}\|_2\le10^{-6}$.
+\item Compile its inverse factors in reversed forward order.
+\item Increase symmetric Pauli repetitions until target infidelity is $\le10^{-6}$.
+\item Measure actual energy, variance, ground overlap and particle-number leakage.
+\end{enumerate}
+\medskip
+Compare three branches: single $e^{-\Omega_2}$, recorded CF4, self-consistent CF4.
+\begin{alertblock}{Two independent accuracy requirements}
+Matched circuit-to-target infidelity does not mean matched many-body accuracy. The propagator-norm and state-infidelity thresholds are also different metrics.
+\end{alertblock}
+\end{frame}
+
+\begin{frame}{Matched-target circuits: measured accuracy and cost}
+\scriptsize
+\begin{center}\input{extension_circuit_table.tex}\end{center}
+\medskip
+\small Counts use unoptimized symmetric products and arbitrary CNOT connectivity. No routing, rotation synthesis, noise or measurement shots are included. Reference X gates and one-qubit totals are recorded separately.
+\citetiny{The notebook records dense Pauli preprocessing, history construction, nonlinear stage evaluations and classical simulation times. No hardware speedup is inferred.}
+\end{frame}
+
+\begin{frame}{More expensive segmented circuits need not give better physics}
+\begin{center}\includegraphics[width=.98\textwidth]{figures/matched_circuit_cost.pdf}\end{center}
+\small These points meet the same target-infidelity threshold, not a common physical-error target. Optimize both temporal and circuit error budgets before making resource claims.
+\end{frame}
+
+\begin{frame}{What the extensions establish and what to try next}
+\begin{itemize}
+\item Higher-rank feedback explains the transformation gap, with substantial higher-order cancellations.
+\item GL4 and CF4 converge for stored histories; nonlinear stages are separately controlled.
+\item Matched-target circuits expose the cost of many small factors in this compiler.
+\item The projected algebraic defect and strong-Lipkin counterexample remain.
+\end{itemize}
+\begin{block}{Next research experiment}
+Optimize segment lengths and Pauli grouping jointly at a specified physical energy and variance tolerance. Compare the total classical and circuit work with the original single exponential.
+\end{block}
+IMSRG(3) generators, optimized references, noisy measurements and scalable compilation remain future work.
+\end{frame}
+
+
+\appendix
+\begin{frame}{The first allowed scalar discrepancy is at nested order three}
+At fixed $\Omega=\Omega_{\leq2}$, let $\mathcal L X=[\Omega,X]$ and
+\[
+\delta E_n=\frac{\langle\Phi|\{\mathcal L^n-(P\mathcal L)^n\}H_0|\Phi\rangle}{n!}.
+\]
+For a Slater reference and $H_0,\Omega$ of at most two-body rank,
+\[
+\delta E_1=\delta E_2=0,\qquad
+\boxed{\delta E_3=\frac16\langle\Phi|[\Omega,P[\Omega,Q[\Omega,H_0]]]|\Phi\rangle.}
+\]
+\begin{itemize}
+\item $Q[\Omega,H_0]$ is residual three-body rank.
+\item One more commutator can return retained ranks, but no scalar.
+\item A further commutator can produce the scalar feedback.
+\end{itemize}
+Special symmetries may make the third-order coefficient vanish.
+\end{frame}
+
+
+\begin{frame}{How the first-exit bookkeeping is checked}
+Let $F_n=\ad_\Omega^nH_0/n!$ and $T_n=(P\ad_\Omega)^nH_0/n!$.
+The term discarded for the first time at step $j$ is propagated without further projection:
+\[
+D_{j,j}=\frac{[\Omega,T_{j-1}]}{j}-T_j,\qquad
+D_{n,j}=\frac{[\Omega,D_{n-1,j}]}{n}\quad(n>j).
+\]
+\[
+\boxed{F_n-T_n=\sum_{j=1}^{n}D_{n,j}.}
+\]
+\begin{itemize}
+\item Verified independently against full-sector nested commutators.
+\item CSV files record scalar and Frobenius contributions for every first exit.
+\item This partition includes cancellations; individual pieces are not observables.
+\end{itemize}
+\end{frame}
+
+
+\begin{frame}{Deriving the first Bernoulli signs}
+For $U=e^\Omega$ and $\eta=\dot U U^{-1}$,
+\[
+\eta=\int_0^1 e^{x\Omega}\dot\Omega e^{-x\Omega}\,dx
+=\frac{e^{\ad_\Omega}-1}{\ad_\Omega}\dot\Omega.
+\]
+Invert the power series:
+\[
+\dot\Omega=\frac{\ad_\Omega}{e^{\ad_\Omega}-1}\eta
+=\left(1-\frac12\ad_\Omega+\frac1{12}\ad_\Omega^2-\cdots\right)\eta.
+\]
+The implementation then replaces each commutator by its NO2B projection. This replacement defines an approximation; exact Lie-algebra identities need not survive it.
+\end{frame}
+
+\begin{frame}{The chronological product explains the exact Magnus terms}
+For matrix-valued functions, define
+\[
+(X\triangleright Y)(s)=\left[\int_0^sX(u)\,du,Y(s)\right].
+\]
+The associator $a(X,Y,Z)=X\triangleright(Y\triangleright Z)-(X\triangleright Y)\triangleright Z$ obeys
+\[
+a(X,Y,Z)=a(Y,X,Z).
+\]
+This is the pre-Lie identity. It organizes the homogeneous expansion
+\[
+\dot\Omega=\eta-\tfrac12\eta\triangleright\eta
++\tfrac14(\eta\triangleright\eta)\triangleright\eta
++\tfrac1{12}\eta\triangleright(\eta\triangleright\eta)+\cdots.
+\]
+\textbf{Caution:} this expands $\dot\Omega$, and uses exact commutators.
+\vfill\scriptsize EFMQ, Sec. 1.2, Eqs. (1.6), (1.9)--(1.12).
+\end{frame}
+
+\begin{frame}{The projected chronological product also fails a test}
+Replace the commutator in $\triangleright$ by $[\ ,\ ]_P$. For constant paths,
+\[
+(A\triangleright_P B)(s)=s[A,B]_P.
+\]
+Define $a_P$ with the same associator convention as before. Direct substitution yields
+\[
+\boxed{a_P(A,B,C)(s)-a_P(B,A,C)(s)=s^2J_P(A,B,C).}
+\]
+\begin{block}{A direct connection to the new paper}
+A nonzero Jacobi defect prevents this projected chronological product from being pre-Lie. The exact identities cannot simply be reused after projection.
+\end{block}
+This does not rule out every possible alternative post-Lie construction.
+\end{frame}
+
+\begin{frame}{An advanced control in coefficient space}
+Define a matrix acting on retained operator coefficients:
+\[
+L_A X=P[A,X].
+\]
+Its representation defect is
+\[
+\boxed{([L_A,L_B]-L_{[A,B]_P})C=J_P(A,B,C).}
+\]
+\begin{itemize}
+\item The matrices $L_A$ have an ordinary matrix commutator algebra.
+\item A Magnus calculation for a stored $L_{\eta(s)}$ history can reproduce the corresponding truncated linear evolution.
+\item Its exponent need not have the form $L_\Omega$ with retained $\Omega$.
+\end{itemize}
+\medskip
+This coefficient-space diagnostic is now implemented. Its matrices are not physical state-preparation unitaries.
+\end{frame}
+
+\begin{frame}{Where post-Lie and crossed-morphism theory belongs}
+Under the paper's post-Lie hypotheses, its formal Magnus map is the inverse of a crossed morphism:
+\[
+\Phi(x\mathbin{\bullet_g}y)=\Phi(x)\mathbin{\bullet_h}\Upsilon_x(\Phi(y)).
+\]
+\begin{itemize}
+\item The two composition laws and the action must be specified.
+\item They provide structure for studying flow composition and isospectral examples.
+\item They do not establish these properties for the existing NO2B bracket.
+\end{itemize}
+\medskip
+Use expression trees to record intermediate $P/Q$ choices. Do not simplify projected expressions using unverified Lie or pre-Lie identities.
+\vfill\scriptsize EFMQ, Definition 3.5; Sec. 5.1; Lemma 6.10, Proposition 6.11, Remark 6.13; end of Sec. 6.4.
+\end{frame}
+
+
+\begin{frame}{Reading the two references with numerical checks}
+\begin{itemize}
+\item EFMQ v2: exact pre-Lie identities, Sec. 1.2; crossed morphisms, Definition 3.5; Magnus map, Secs. 5.1 and 6.2.
+\item BCOR: sufficient convergence bound, Theorem 9; GL4, Eq. (254); commutator-free methods, Sec. 5.8.2; nonlinear stages, Sec. 5.9.1.
+\item The supplied EFMQ v2 introductory list has an inconsistent sign for $B_6$. We use $B_6=+1/42$ and $B_6/6!=1/30240$.
+\item The coefficients printed in BCOR Eq. (294) fail the constant-generator check. The implemented CF4 coefficients satisfy consistency and fourth-order tests.
+\end{itemize}
+\medskip
+Keep exact identities, projected approximations, and numerical validations separate when transferring formulas into a many-body algorithm.
+\end{frame}
+
+
+\begin{frame}{References: many-body formalism}
+\small
+\begin{thebibliography}{9}
+\bibitem{morris} T. D. Morris, N. M. Parzuchowski and S. K. Bogner.
+\newblock Magnus expansion and in-medium similarity renormalization group.
+\newblock \emph{Phys. Rev. C} \textbf{92}, 034331 (2015).
+\newblock \href{https://arxiv.org/abs/1507.06725}{arXiv:1507.06725}.
+\bibitem{hergert} H. Hergert et al.
+\newblock In-Medium Similarity Renormalization Group Approach to the Nuclear Many-Body Problem.
+\newblock \emph{Lecture Notes in Physics} \textbf{936} (2017).
+\newblock \href{https://arxiv.org/abs/1612.08315}{arXiv:1612.08315}.
+\bibitem{heinz} M. Heinz.
+\newblock Computational schemes for the Magnus expansion of the in-medium similarity renormalization group (2026).
+\newblock \href{https://arxiv.org/abs/2601.16133}{arXiv:2601.16133}.
+\end{thebibliography}
+\end{frame}
+
+\begin{frame}{References: quantum Magnus algorithms}
+\small
+\begin{thebibliography}{9}
+\bibitem{fang} D. Fang, D. Liu and R. Sarkar.
+\newblock Time-dependent Hamiltonian Simulation via Magnus Expansion: Algorithm and Superconvergence.
+\newblock \emph{Commun. Math. Phys.} \textbf{406}, 128 (2025).
+\newblock \href{https://arxiv.org/abs/2405.12925}{arXiv:2405.12925}.
+\bibitem{cfqm} P. A. Moreno Casares, M. Shokrian Zini and J. M. Arrazola.
+\newblock Quantum simulation of time-dependent Hamiltonians via commutator-free quasi-Magnus operators.
+\newblock \emph{Quantum} \textbf{8}, 1567 (2024).
+\newblock \href{https://doi.org/10.22331/q-2024-12-17-1567}{doi:10.22331/q-2024-12-17-1567}.
+\end{thebibliography}
+\medskip
+These papers establish the broader quantum-algorithm context. Our circuits implement a classically computed Magnus operator with Pauli product formulas.
+\end{frame}
+
+\begin{frame}{References: structure and numerical Magnus methods}
+\small
+\begin{thebibliography}{9}
+\bibitem{efmq} K. Ebrahimi-Fard, I. Mencattini and A. Quesney.
+\newblock What is the Magnus Expansion?
+\newblock \href{https://arxiv.org/abs/2312.16674v2}{arXiv:2312.16674v2}, 20 September 2024.
+\newblock \href{https://doi.org/10.3934/jcd.2024028}{doi:10.3934/jcd.2024028}.
+\bibitem{bcor} S. Blanes, F. Casas, J. A. Oteo and J. Ros.
+\newblock The Magnus expansion and some of its applications.
+\newblock \emph{Physics Reports} \textbf{470}, 151--238 (2009).
+\newblock \href{https://doi.org/10.1016/j.physrep.2008.11.001}{doi:10.1016/j.physrep.2008.11.001}.
+\end{thebibliography}
+\medskip
+The supplied PDFs were used for the section and equation references. The new rank and SRG circuit results are generated by this project's notebook.
+\end{frame}
+
+\end{document}
