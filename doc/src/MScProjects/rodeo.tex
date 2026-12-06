@@ -11,15 +11,14 @@
 
 \begin{center}
     {\Large \textbf{Master Thesis Project in Quantum Information Science and Technology}}\\[0.3cm]
-    {\large \textbf{Exploring and Extending the Rodeo Algorithm for Quantum Eigenvalue Problems on Real Quantum Hardware: Multi-Qubit Hamiltonians and Physics-Based Input States}}\\[0.2cm]
+    {\large \textbf{The Rodeo Algorithm on Real Quantum Hardware: Multi-Qubit Hamiltonians of Interacting Fermions, Error Mitigation and Comparison with Other Eigenvalue Algorithms}}\\[0.2cm]
     \vspace{0.3cm}
     {Duration: One Year (60 ECTS)}
 \end{center}
 
 \vspace{1cm}
 
-
-\subsection*{Introduction}
+\section*{1. Introduction}
 
 Estimating eigenvalues and preparing eigenstates of quantum
 Hamiltonians are central tasks in quantum many-body physics, quantum
@@ -43,50 +42,47 @@ reduced the number of two-qubit gates by a factor of five.  The choice
 of the evolution times, which were random in the original formulation,
 has since been optimized~[5].
 
-Two things limit the step from these demonstrations to interacting
-many-body systems.  The first is the circuit.  Every cycle needs a
-controlled time evolution, which for several qubits has to be
-Trotterized and executed, together with mid-circuit measurements, on
-noisy devices.  The second is the input state.  Like quantum phase
-estimation, the RA is a filter: its success probability is
-proportional to the overlap of the input state with the wanted
-eigenstate.  For simple input states, such as a product state, this
-overlap decreases exponentially with the size of the system.  The
-rodeo algorithm is therefore only as good as the state it is given.
+The step from these demonstrations to interacting many-body systems is
+limited by the circuit.  Every cycle needs a controlled time
+evolution, which for several qubits has to be Trotterized and
+executed, together with mid-circuit measurements, on noisy devices.
+How many cycles, which evolution times and how much error mitigation
+are needed to resolve the spectrum of a model of interacting fermions,
+and whether the RA then beats phase estimation, variational and Krylov
+methods at the same cost, are open questions.  This thesis addresses
+them for the pairing Hamiltonian and the Hubbard model in one
+dimension, in simulation and on real quantum computers.
 
-\emph{Physics-based algorithms} address the second problem by
-building the input state from physical principles instead of a generic
-circuit.  Two such methods have been proposed recently.
+The quality of the input state is the subject of a companion project,
+\emph{Physics-Based Algorithms for Quantum State Preparation}, which develops
+resolution refinement and nucleation as state-preparation methods.
+Here simple input states are used (product, Hartree--Fock and
+variational states), and their overlap is treated as a parameter of
+the cost analysis.  The two projects use the same models and can share
+codes.
+
+The project has a common first part, with the theory of the RA, the
+reproduction of the one- and two-qubit hardware results and the
+extension to multi-qubit fermionic Hamiltonians in simulation, and
+three possible paths:
 \begin{itemize}
-  \item \textbf{Resolution refinement}~[6].  An eigenstate of a
-  low-resolution Hamiltonian, defined in a small model space or on a
-  coarse lattice, is prepared with any method.  It is then lifted to a
-  higher resolution and evolved adiabatically into the corresponding
-  eigenstate of the more accurate Hamiltonian.
-  \item \textbf{Nucleation}~[7].  The exact ground state of a small
-  lattice Hamiltonian is prepared in a circuit, and the lattice is
-  then grown to its final size in a series of stages, each carried out
-  by Trotterized adiabatic evolution.
+  \item[\textbf{A.}] hardware execution and error mitigation for the
+  multi-qubit models on IBM Quantum and other available devices;
+  \item[\textbf{B.}] a systematic comparison of the RA with quantum
+  phase estimation, the variational quantum eigensolver and quantum
+  Krylov methods, in accuracy, resources and robustness to noise;
+  \item[\textbf{C.}] the design of the evolution times, and the use of
+  the RA for excited states, spectral functions and expectation
+  values.
 \end{itemize}
-Their use as input to the rodeo algorithm has not been explored in
-these works.
-
-This master's thesis aims to (i) reproduce and critically evaluate the
-published one-qubit results, (ii) extend the RA to multi-qubit
-Hamiltonians of interacting fermions, (iii) determine how the input
-state, including physics-based input states, controls the success
-probability and the total cost of the algorithm, (iv) compare the RA
-with alternative quantum algorithms, and (v) investigate its practical
-performance on modern quantum hardware with noise-mitigation
-techniques.  Parts (i) and (ii) are common to all versions of the
-project.  After these, the emphasis can be put on hardware execution
-and error mitigation, on the input states, or on the comparison of
-algorithms, depending on the interests of the student and on the
+A thesis is expected to carry out the common part and one path in
+depth.  The choice is made together with the supervisors after the
+first months and depends on the interests of the student and on the
 access to quantum devices.  The thesis involves substantial
 computational work, both in classical simulations and in executions on
 quantum computers.
 
-\subsection*{Models and Methods}
+\section*{2. The Rodeo Algorithm, Model Hamiltonians and Scientific Motivation}
 
 \textbf{The rodeo algorithm.}  In cycle $n$ an auxiliary qubit
 controls the time evolution of the system under $H-E$ for a time
@@ -127,123 +123,226 @@ with single-particle energies $\varepsilon_p$, number operators $N_p$,
 pair creation operators $P_p^\dagger$ and pairing strength $G$.
 Without broken pairs one qubit per level suffices, and the interaction
 becomes $-\tfrac{G}{2}\sum_{p<q}(X_pX_q+Y_pY_q)$ plus one-qubit terms.
-The model is exactly solvable~[8,9].  \emph{The Hubbard model in one
+The model is exactly solvable~[6,7].  \emph{The Hubbard model in one
 dimension},
 \[
   H=-t\sum_{i,\sigma}\bigl(c^\dagger_{i\sigma}c_{i+1\sigma}+\mathrm{h.c.}\bigr)
   +U\sum_i n_{i\uparrow}n_{i\downarrow},
 \]
 needs two qubits per site after a Jordan--Wigner transformation and
-is solvable by the Bethe ansatz~[10].  Two to four pairing levels and
+is solvable by the Bethe ansatz~[8].  Two to four pairing levels and
 a two-site Hubbard model use two to four system qubits and are within
 reach of present hardware.  Larger systems are studied in simulation.
 
-\textbf{Input states and cost.}  The input states to be compared are
-product and Hartree--Fock states, variational states, states from a
-direct adiabatic evolution, and the states from resolution refinement
-and nucleation.  The figure of merit is the total cost of obtaining an
-eigenstate with a given fidelity: the gates used for the input state
-and for the rodeo cycles, divided by the success probability.
+\textbf{Cost.}  The figure of merit is the total cost of obtaining an
+eigenvalue to a given precision, or an eigenstate with a given
+fidelity: the number of two-qubit gates and mid-circuit measurements
+per cycle, times the number of cycles and repetitions, divided by the
+success probability.  This makes the RA directly comparable with
+other eigenvalue algorithms.
 
-\subsection*{Project Outline}
-
+The project is organized around four research questions:
 \begin{enumerate}
-
-\item \textbf{Theoretical Foundations}
-  \begin{itemize}
-    \item Study the rodeo algorithm, its stochastic structure, controlled time evolution, and peak-finding strategy.
-    \item Review competing algorithms: quantum phase estimation (QPE) and iterative QPE~[2,11], the variational quantum eigensolver (VQE)~[12], and quantum Krylov methods~[13].
-    \item Analyze the Hellmann--Feynman theorem in the context of quantum computing.
-    \item Study adiabatic state preparation and the adiabatic theorem~[14], Trotter errors~[15], and the two physics-based methods of Refs.~[6,7].
-    \item Review the pairing Hamiltonian and the Hubbard model, their exact solutions and their mapping to qubits; background material is found in the lecture notes of Ref.~[17].
-  \end{itemize}
-
-\item \textbf{Reproducing the One-Qubit Demonstration}
-  \begin{itemize}
-    \item Implement the RA for general one-qubit Hamiltonians.
-    \item Classically simulate the success-probability distribution $P_N(E)$ using randomized time evolutions.
-    \item Run the circuits on IBM Quantum backends and compare the raw data with the published results~[3].
-    \item Integrate measurement error mitigation and study its effects.
-    \item Compute expectation values with the Hellmann--Feynman approach and compare with direct preparation of the eigenvector.
-  \end{itemize}
-
-\item \textbf{Extension to Multi-Qubit Hamiltonians}
-  \begin{itemize}
-    \item Reproduce the two-qubit calculation of Ref.~[4] and implement controlled reversal gates.
-    \item Construct the pairing Hamiltonian with two to four levels and the two-site Hubbard model, with their exact solutions as reference.
-    \item Implement Trotterized time evolution and analyze the Trotter errors.
-    \item Evaluate the ability of the RA to resolve multi-level spectra, including nearly degenerate levels, as a function of the pairing strength $G$ and of $U/t$.
-    \item Explore the scaling of the RA performance with system size in state-vector simulations.
-  \end{itemize}
-
-\item \textbf{Input States for the Rodeo Algorithm}
-  \begin{itemize}
-    \item Determine the overlap with the exact ground state and the preparation cost for product and Hartree--Fock states, variational states, and direct adiabatic evolution from a simple Hamiltonian.
-    \item Implement resolution refinement and nucleation for small cases, following Refs.~[6,7]: add levels around the Fermi level for the pairing Hamiltonian, and grow or refine the chain for the Hubbard model.
-    \item Feed the prepared states into the RA and determine success probabilities, the number of cycles needed and the total cost.
-    \item Determine how good the input state needs to be: balance the adiabatic evolution time and the number of Trotter steps of the preparation against the number of rodeo cycles.
-    \item Extend to excited states, where the input state supplies the overlap and the RA selects the energy.
-  \end{itemize}
-
-\item \textbf{Comparison with Other Quantum Algorithms}
-  \begin{itemize}
-    \item Implement VQE and Krylov-subspace eigensolvers.
-    \item Benchmark accuracy, resource cost, and robustness to noise on identical Hamiltonians and with identical input states.
-    \item Investigate the operational advantage of the RA under realistic noise.
-  \end{itemize}
-
-\item \textbf{Applications on Real Quantum Computers}
-  \begin{itemize}
-    \item Deploy the algorithms on IBM Quantum and, if possible, on Quantinuum, Amazon Braket or EuroHPC backends.
-    \item Systematically compare results: noise, gate depth, mid-circuit measurement quality.
-    \item Study the effect of advanced error-mitigation techniques~[16]:
-      \begin{itemize}
-        \item measurement calibration,
-        \item readout symmetrization,
-        \item zero-noise extrapolation (ZNE),
-        \item probabilistic error cancellation (PEC).
-      \end{itemize}
-    \item Extract eigenvalues and use the Hellmann--Feynman approach to compute expectation values.
-    \item Run small instances (a few levels or sites) of the complete procedure, input-state preparation followed by the RA, and compare the hardware cost of the different input states.
-  \end{itemize}
-
-\item \textbf{Exploratory Directions (Optional)}
-  \begin{itemize}
-    \item Optimization of the RA time-distribution parameters (non-Gaussian choices, fixed and geometric sequences of times~[5]).
-    \item Machine-learning tuning of initial states to maximize overlap.
-    \item Application to effective Hamiltonians arising from nuclear many-body physics, for example pairing with single-particle energies from the nuclear shell model.
-    \item Optimized nucleation~[7], or a combination of nucleation and refinement, as input to the RA.
-  \end{itemize}
-
+  \item How accurately can the RA resolve the low-lying spectrum of
+  the pairing Hamiltonian and the Hubbard model, including nearly
+  degenerate levels, as a function of the coupling ($G$, $U/t$), the
+  number of cycles and the Trotter step?
+  \item How does the total cost scale with the size of the system and
+  with the overlap of the input state, and where does the Trotter
+  error of the controlled evolution limit the precision?
+  \item What precision can be reached on present hardware, and which
+  error-mitigation techniques are effective for circuits with
+  mid-circuit measurements?
+  \item At equal cost and with identical input states, when is the RA
+  more accurate or more robust to noise than phase estimation,
+  variational and Krylov methods?
 \end{enumerate}
 
-\subsection*{Milestones and Timeline (12 Months)}
+\section*{3. Objectives of the Thesis}
 
+\subsection*{Objective 1: The rodeo algorithm and the published results (common part)}
 \begin{itemize}
-  \item \textbf{Month 1--2:} Literature review; basic RA implementation in classical simulation; reproduction of theoretical formulas.
-  \item \textbf{Month 3--4:} Reproduction of the one-qubit energy-scan experiment using simulators; first runs on IBM Quantum; Hellmann--Feynman calculations; error-mitigation benchmarking; detailed comparison with the article data.
-  \item \textbf{Month 5--6:} Two-qubit Hamiltonian with controlled reversal gates; pairing and Hubbard Hamiltonians with two to four qubits; Trotterization; classical and quantum benchmarks.
-  \item \textbf{Month 7--8:} Input states: standard states, resolution refinement and nucleation for small systems; overlaps, total cost and scaling with system size.
-  \item \textbf{Month 9:} Comparison with VQE, Krylov, and QPE approaches on identical Hamiltonians.
-  \item \textbf{Month 10--11:} Hardware-based performance study of the multi-qubit cases; statistical scaling; noise analysis; one exploratory direction depending on progress.
-  \item \textbf{Month 12:} Final analysis; writing and preparation of the thesis.
-\end{itemize}
-The weight given to months 7--11 depends on the emphasis chosen after
-the common part.
-
-\subsection*{Expected Outcomes}
-
-\begin{itemize}
-  \item A full computational implementation of the rodeo algorithm.
-  \item Validation and extension of published one-qubit results.
-  \item An exploration of the RA applied to multi-qubit Hamiltonians of interacting fermions, in simulation and on real hardware.
-  \item A quantitative assessment of how the input state, including states from resolution refinement and nucleation, determines the success probability and the total cost.
-  \item Comparative study with VQE, Krylov, and QPE methods under noise.
-  \item Assessment of error-mitigation strategies for eigenvalue problems.
-  \item A master thesis and, depending on the results, a contribution to a scientific article.
+    \item Study the RA, its stochastic structure, the controlled time
+    evolution and the peak-finding strategy, and the reviews of
+    quantum eigenvalue methods~[2].
+    \item Implement the RA for general one-qubit Hamiltonians, simulate
+    the success-probability distribution $P_N(E)$, and run the circuits
+    on IBM Quantum backends for a comparison with the published
+    data~[3].
+    \item Compute expectation values with the Hellmann--Feynman
+    approach and compare with direct preparation of the eigenvector.
+    \item Reproduce the two-qubit calculation of Ref.~[4] with
+    controlled reversal gates.
 \end{itemize}
 
-\subsection*{References}
+\subsection*{Objective 2: Multi-qubit Hamiltonians of interacting fermions (common part)}
+\begin{itemize}
+    \item Map the pairing Hamiltonian with two to four levels and the
+    Hubbard model with two to four sites to qubits, with exact
+    diagonalization and the exact solutions as reference.
+    \item Implement the controlled Trotterized time evolution and
+    analyze the Trotter errors~[9].
+    \item Evaluate the ability of the RA to resolve multi-level
+    spectra, including nearly degenerate levels, as a function of $G$
+    and $U/t$, with product, Hartree--Fock and simple variational
+    input states.
+    \item Determine the scaling of the total cost with system size and
+    with the input-state overlap in state-vector simulations.
+\end{itemize}
+
+\subsection*{Objective 3 (Path A): Hardware execution and error mitigation}
+\begin{itemize}
+    \item Deploy the multi-qubit circuits on IBM Quantum and, if
+    possible, on Quantinuum, Amazon Braket or EuroHPC backends.
+    \item Compare devices in gate depth, noise and quality of the
+    mid-circuit measurements and resets.
+    \item Study error mitigation~[10]: measurement calibration and
+    readout symmetrization, zero-noise extrapolation and probabilistic
+    error cancellation, and their effect on peak positions and widths.
+    \item Extract eigenvalues and Hellmann--Feynman expectation values
+    from the hardware data, with statistical error estimates.
+\end{itemize}
+
+\subsection*{Objective 4 (Path B): Comparison with other eigenvalue algorithms}
+\begin{itemize}
+    \item Implement quantum phase estimation and iterative phase
+    estimation~[11], the variational quantum eigensolver~[12] and a
+    quantum Krylov method~[13] for the same Hamiltonians.
+    \item Benchmark accuracy, gate count, number of measurements and
+    robustness to noise with identical input states.
+    \item Identify the regimes (system size, gap, overlap, noise level)
+    in which the RA has an operational advantage.
+\end{itemize}
+
+\subsection*{Objective 5 (Path C): Evolution times, excited states and spectral functions}
+\begin{itemize}
+    \item Compare random Gaussian times with non-Gaussian, fixed and
+    geometric sequences of times~[5], and optimize the sequence for a
+    given spectrum and noise level.
+    \item Use the RA for excited states and for the strength
+    distribution of an operator (a spectral function), following
+    Ref.~[5].
+    \item Compute expectation values in excited states with the
+    Hellmann--Feynman approach.
+\end{itemize}
+
+\subsection*{Objective 6: Possible extensions}
+\begin{itemize}
+    \item Pairing with single-particle energies from the nuclear shell
+    model.
+    \item Machine-learning tuning of variational input states to
+    maximize the overlap.
+    \item Input states from resolution refinement or nucleation,
+    together with the companion project.
+\end{itemize}
+
+\section*{4. Methods and Tools}
+
+\begin{itemize}
+  \item \textbf{Quantum software:} Python with Qiskit for circuits,
+  simulation and hardware access; error-mitigation tools such as
+  Mitiq; other software development kits as needed for the available
+  backends.
+  \item \textbf{Classical reference calculations:} exact
+  diagonalization in Python (NumPy and SciPy), with C++ or Fortran for
+  larger systems, and the exact solutions of the two models.
+  \item \textbf{Hardware:} IBM Quantum and, if available, Quantinuum,
+  Amazon Braket or EuroHPC quantum computers.
+  \item \textbf{Useful background:} quantum mechanics, many-body
+  physics (FYS4480) and quantum computing (FYS5419 or FYS4415), with
+  the lecture notes and codes of Ref.~[14].
+\end{itemize}
+All codes and results will be documented in Jupyter notebooks so that
+the thesis can be reproduced.
+
+\section*{5. Work Plan and Milestones (One-Year Timeline)}
+
+\subsection*{Semester 1 (Months 1--6)}
+
+\textbf{Months 1--2: Literature study and basic implementation}
+\begin{itemize}
+    \item Study the RA, competing eigenvalue algorithms, Trotter
+    errors and the two model Hamiltonians.
+    \item Implement the RA in classical simulation and reproduce the
+    analytical expressions for $P_N(E)$.
+\end{itemize}
+\textbf{Deliverable:} A short report on the RA and a tested
+simulation code.
+
+\bigskip
+
+\textbf{Months 3--4: Reproduction of the hardware results}
+\begin{itemize}
+    \item One-qubit energy scans on simulators and on IBM Quantum;
+    Hellmann--Feynman calculations; measurement error mitigation.
+    \item Two-qubit Hamiltonian with controlled reversal gates.
+\end{itemize}
+\textbf{Deliverable:} Reproduced one- and two-qubit results, compared
+with the published data.
+
+\bigskip
+
+\textbf{Months 5--6: Multi-qubit fermionic Hamiltonians}
+\begin{itemize}
+    \item Qubit mappings and exact reference solutions for the pairing
+    and Hubbard models.
+    \item Trotterized controlled evolution; spectral scans with two to
+    four system qubits in simulation.
+\end{itemize}
+\textbf{Deliverable:} RA spectra of both models in simulation, and
+the choice of path.
+
+\subsection*{Semester 2 (Months 7--12)}
+
+\textbf{Months 7--9: Main study along the chosen path}
+\begin{itemize}
+    \item Scaling of the total cost with system size and input-state
+    overlap.
+    \item Path~A: hardware runs and error mitigation.  Path~B:
+    implementation of the competing algorithms.  Path~C: optimized
+    time sequences and excited states.
+\end{itemize}
+\textbf{Deliverable:} First complete results along the chosen path.
+
+\bigskip
+
+\textbf{Months 10--11: Analysis and benchmarking}
+\begin{itemize}
+    \item Statistical and noise analysis of the results; comparison
+    of costs and accuracies in tables and figures.
+    \item One of the extensions of Objective~6, depending on progress.
+\end{itemize}
+\textbf{Deliverable:} Benchmarking report with figures and tables.
+
+\bigskip
+
+\textbf{Month 12: Writing and final submission}
+\begin{itemize}
+    \item Completion of the thesis manuscript (methods and theory
+    chapters are written continuously during the year) and
+    preparation of the final presentation.
+\end{itemize}
+\textbf{Deliverable:} Completed thesis and defense presentation.
+
+\section*{6. Expected Outcomes}
+
+\begin{itemize}
+    \item A documented implementation of the rodeo algorithm for
+    multi-qubit Hamiltonians, in simulation and on hardware.
+    \item Validation and extension of the published one- and two-qubit
+    results.
+    \item Spectra of the pairing Hamiltonian and the Hubbard model from
+    the RA, with the scaling of the total cost with system size and
+    input-state overlap.
+    \item Depending on the path: an assessment of error mitigation for
+    circuits with mid-circuit measurements, a comparison with phase
+    estimation, variational and Krylov methods, or optimized time
+    sequences and spectral functions.
+    \item A master thesis and, depending on the results, a
+    contribution to a scientific article.
+\end{itemize}
+
+\section*{7. References}
 
 \begin{enumerate}
     \item K.~Choi, D.~Lee, J.~Bonitati, Z.~Qian and J.~Watkins, \textit{Rodeo Algorithm for Quantum Computing}, Phys.\ Rev.\ Lett.\ \textbf{127}, 040505 (2021).
@@ -251,17 +350,14 @@ the common part.
     \item Z.~Qian, J.~Watkins, G.~Given, J.~Bonitati, K.~Choi and D.~Lee, \textit{Demonstration of the rodeo algorithm on a quantum computer}, Eur.\ Phys.\ J.\ A \textbf{60}, 151 (2024).
     \item M.~Bee-Lindgren, Z.~Qian, M.~DeCross, N.~C.~Brown, C.~N.~Gilbreth, J.~Watkins, X.~Zhang and D.~Lee, \textit{Controlled gate networks: theory and application to eigenvalue estimation}, Eur.\ Phys.\ J.\ A \textbf{61} (2025), arXiv:2208.13557.
     \item T.~D.~Cohen and H.~Oh, \textit{Optimizing the rodeo projection algorithm}, Phys.\ Rev.\ A \textbf{108}, 032422 (2023); M.~Patkowski, O.~Ayyildiz, K.~Hunt, N.~Jansen and D.~Lee, \textit{Improved Rodeo Algorithm Performance for Spectral Functions and State Preparation}, arXiv:2602.05978 (2026).
-    \item S.~Bogner, H.~Hergert, M.~Hjorth-Jensen, R.~LaRose, D.~Lee and M.~Patkowski, \textit{Quantum State Preparation with Resolution Refinement}, arXiv:2511.14732; Phys.\ Lett.\ B (2026), doi:10.1016/j.physletb.2026.140363.
-    \item J.~P.~Sadia, M.~Hjorth-Jensen, D.~Lee and R.~LaRose, \textit{Digital quantum state preparation by nucleation}, arXiv:2609.37527 (2026).
     \item R.~W.~Richardson, \textit{A restricted class of exact eigenstates of the pairing-force Hamiltonian}, Phys.\ Lett.\ \textbf{3}, 277 (1963); J.~Dukelsky, S.~Pittel and G.~Sierra, \textit{Colloquium: Exactly solvable Richardson--Gaudin models for many-body quantum systems}, Rev.\ Mod.\ Phys.\ \textbf{76}, 643 (2004).
     \item D.~J.~Dean and M.~Hjorth-Jensen, \textit{Pairing in nuclear systems: from neutron stars to finite nuclei}, Rev.\ Mod.\ Phys.\ \textbf{75}, 607 (2003).
     \item E.~H.~Lieb and F.~Y.~Wu, \textit{Absence of Mott Transition in an Exact Solution of the Short-Range, One-Band Model in One Dimension}, Phys.\ Rev.\ Lett.\ \textbf{20}, 1445 (1968); F.~H.~L.~Essler \textit{et al.}, \textit{The One-Dimensional Hubbard Model}, Cambridge University Press (2005).
+    \item A.~M.~Childs, Y.~Su, M.~C.~Tran, N.~Wiebe and S.~Zhu, \textit{Theory of Trotter Error with Commutator Scaling}, Phys.\ Rev.\ X \textbf{11}, 011020 (2021).
+    \item K.~Temme, S.~Bravyi and J.~M.~Gambetta, \textit{Error Mitigation for Short-Depth Quantum Circuits}, Phys.\ Rev.\ Lett.\ \textbf{119}, 180509 (2017); Z.~Cai \textit{et al.}, \textit{Quantum error mitigation}, Rev.\ Mod.\ Phys.\ \textbf{95}, 045005 (2023).
     \item A.~Yu.~Kitaev, \textit{Quantum measurements and the Abelian Stabilizer Problem}, arXiv:quant-ph/9511026 (1995); D.~S.~Abrams and S.~Lloyd, \textit{Quantum Algorithm Providing Exponential Speed Increase for Finding Eigenvalues and Eigenvectors}, Phys.\ Rev.\ Lett.\ \textbf{83}, 5162 (1999).
     \item A.~Peruzzo \textit{et al.}, \textit{A variational eigenvalue solver on a photonic quantum processor}, Nat.\ Commun.\ \textbf{5}, 4213 (2014).
     \item N.~H.~Stair, R.~Huang and F.~A.~Evangelista, \textit{A Multireference Quantum Krylov Algorithm for Strongly Correlated Electrons}, J.\ Chem.\ Theory Comput.\ \textbf{16}, 2236 (2020).
-    \item T.~Albash and D.~A.~Lidar, \textit{Adiabatic quantum computation}, Rev.\ Mod.\ Phys.\ \textbf{90}, 015002 (2018).
-    \item A.~M.~Childs, Y.~Su, M.~C.~Tran, N.~Wiebe and S.~Zhu, \textit{Theory of Trotter Error with Commutator Scaling}, Phys.\ Rev.\ X \textbf{11}, 011020 (2021).
-    \item K.~Temme, S.~Bravyi and J.~M.~Gambetta, \textit{Error Mitigation for Short-Depth Quantum Circuits}, Phys.\ Rev.\ Lett.\ \textbf{119}, 180509 (2017); Z.~Cai \textit{et al.}, \textit{Quantum error mitigation}, Rev.\ Mod.\ Phys.\ \textbf{95}, 045005 (2023).
     \item M.~Hjorth-Jensen, \textit{Quantum Computing and Quantum Machine Learning}, lecture notes and codes,\\ \url{https://github.com/CompPhysics/QuantumComputingMachineLearning}.
 \end{enumerate}
 
