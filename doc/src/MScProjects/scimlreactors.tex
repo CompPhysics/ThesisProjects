@@ -1,0 +1,408 @@
+\documentclass[12pt,a4paper]{article}
+\usepackage{amsmath,amsfonts,amssymb,bm}
+\usepackage{graphicx}
+\usepackage{hyperref}
+\usepackage{enumitem}
+\usepackage{geometry}
+\geometry{margin=2.5cm}
+\emergencystretch=2em
+
+\begin{document}
+
+\begin{center}
+    {\Large \textbf{Master Thesis Project in Computational Physics}}\\[0.3cm]
+    {\large \textbf{Scientific Machine Learning for Nuclear Reactor Simulations: Neural Operators, Generative Models and Uncertainty Quantification}}\\[0.2cm]
+    \vspace{0.3cm}
+    {Duration: One Year (60 ECTS)}
+\end{center}
+
+\vspace{1cm}
+
+\section*{1. Introduction}
+
+Numerical simulation is the backbone of nuclear reactor physics.  The
+distribution of neutrons in a reactor core, its criticality and its
+response to changes in temperature, composition or control-rod
+positions are obtained by solving the neutron transport equation or
+its diffusion approximation, often coupled to heat transfer and fluid
+flow.  Such multiphysics simulations are expensive, and the input
+data, in particular the nuclear cross sections, are uncertain.  Design
+studies, uncertainty quantification and the so-called digital twins
+of energy systems therefore require many thousands of evaluations of
+models that each may take minutes or hours.
+
+Scientific machine learning offers new tools for this
+problem~[1--5].  Neural operators such as DeepONet and the Fourier
+neural operator learn the solution operator of a family of partial
+differential equations, mapping input functions (material
+distributions, boundary conditions, sources) to solution fields, and
+can be evaluated in milliseconds once trained~[1,6,7].
+Physics-informed neural networks (PINNs) build the governing equations
+into the training~[8,9].  Generative models, variational autoencoders,
+normalizing flows and diffusion models, learn \emph{probability
+distributions} rather than single predictions, and are therefore
+natural tools for uncertainty quantification and Bayesian inverse
+problems~[10--13].  For nuclear applications the central requirement
+is credibility: a learned model is only useful if its errors and
+uncertainties can be quantified and independently
+validated~[3,4].
+
+This thesis combines these directions on well-defined, publicly
+documented reactor-physics model problems.  The student first writes
+and verifies a classical solver for the multigroup neutron diffusion
+equation, which provides training data and exact references, and then
+builds and critically tests machine-learning surrogates.  After a
+common part of about four months, the student chooses one of three
+paths:
+
+\begin{itemize}
+  \item \textbf{Path A: Probabilistic neural operators for forward
+  uncertainty quantification.}  Neural operators that map uncertain
+  cross sections and material layouts to the flux, power distribution
+  and multiplication factor $k_{\rm eff}$, extended with ensembles,
+  Bayesian layers or conformal prediction to give calibrated
+  uncertainties, and compared with brute-force Monte Carlo
+  propagation through the solver.
+  \item \textbf{Path B: Generative models for Bayesian inverse
+  problems.}  Reconstruction of the full power distribution and of
+  uncertain material parameters from a small number of noisy in-core
+  detector signals, with conditional normalizing flows or diffusion
+  models, tested against exact Gaussian posteriors and Markov-chain
+  Monte Carlo.
+  \item \textbf{Path C: Learned reduced-order models for reactor
+  transients.}  Time-dependent neutron kinetics with delayed neutrons
+  and simple temperature feedback; latent dynamics with autoencoders
+  and neural operators, stability of long rollouts and conservation
+  properties, compared with proper orthogonal decomposition.
+\end{itemize}
+
+Reinforcement learning is deliberately not the core of the
+project~[14].  It addresses sequential decision-making and control,
+not the simulation of physical processes, and if included it appears
+only as an extension on an abstract control benchmark.
+
+The project gives a solid training in numerical methods for partial
+differential equations, statistics and modern deep learning, with a
+large transfer value to other fields of computational physics such as
+fluid dynamics, materials science and many-body physics.
+
+\section*{2. Scientific Background and Motivation}
+
+\subsection*{2.1 The neutron diffusion equation}
+
+In the multigroup diffusion approximation the scalar neutron flux
+$\phi_g(\bm r)$ in energy group $g=1,\dots,G$ satisfies the
+generalized eigenvalue problem
+\[
+  -\nabla\cdot D_g(\bm r)\nabla\phi_g
+  +\Sigma_{r,g}(\bm r)\phi_g
+  -\sum_{g'\neq g}\Sigma_{s,g'\to g}(\bm r)\phi_{g'}
+  =\frac{\chi_g}{k_{\rm eff}}\sum_{g'}\nu\Sigma_{f,g'}(\bm r)\phi_{g'},
+\]
+with diffusion coefficients $D_g$, removal, scattering and fission
+cross sections $\Sigma$, fission spectrum $\chi_g$ and multiplication
+factor $k_{\rm eff}$ as the largest eigenvalue.  Two-group problems in
+one, two and three dimensions, such as the two-dimensional IAEA
+pressurized-water-reactor benchmark, have published reference
+solutions and are standard test cases for new numerical
+methods~[15,16].  A finite-difference or finite-volume discretization
+combined with power iteration gives a solver that a student can write,
+verify and run many thousands of times.
+
+The time-dependent problem adds the neutron velocities and $I$ groups
+of delayed-neutron precursors $C_i$,
+\begin{align*}
+  \frac{1}{v_g}\frac{\partial\phi_g}{\partial t}
+  &=\nabla\cdot D_g\nabla\phi_g-\Sigma_{r,g}\phi_g
+  +\sum_{g'\neq g}\Sigma_{s,g'\to g}\phi_{g'}
+  +\chi_g(1-\beta)\sum_{g'}\nu\Sigma_{f,g'}\phi_{g'}
+  +\chi^d_g\sum_i\lambda_iC_i,\\
+  \frac{\partial C_i}{\partial t}&=\beta_i\sum_{g'}\nu\Sigma_{f,g'}\phi_{g'}
+  -\lambda_iC_i ,
+\end{align*}
+a stiff system with time scales from microseconds to minutes.  The
+point-kinetics equations are its zero-dimensional limit.  A simple
+fuel-temperature (Doppler) feedback on the cross sections turns it
+into a minimal multiphysics problem.
+
+\subsection*{2.2 Learning solution operators}
+
+Let $a$ denote the input (cross sections, material map, perturbation)
+and $u$ the solution.  The exact map $\mathcal G:a\mapsto u$ is
+approximated by the numerical solver $\mathcal G_h$, which in turn is
+approximated by a learned surrogate $\widehat{\mathcal G}_\theta$.  The
+total error splits as
+\[
+  \|u-\widehat u\|\le\|u-u_h\|+\|u_h-\widehat u\| ,
+\]
+discretization error plus learning error.  A small test error against
+a coarse solver does therefore not establish physical accuracy.
+Neural operators are designed to be largely independent of the grid,
+but this resolution transfer must be tested and not assumed~[1,6,7].
+Recent work has used DeepONet surrogates for real-time prediction in
+nuclear systems~[5] and PINNs for diffusion eigenvalue
+problems~[9], but systematic comparisons with classical reduced-order
+models and careful error budgets are still rare.
+
+\subsection*{2.3 Probabilistic and generative models}
+
+A deterministic regression learns the conditional mean
+$\mathbb E[u\mid a]$.  A conditional generative model instead learns
+$p_\theta(u\mid a)$ and can describe correlations, fluctuations and
+alternative realizations.  This is needed whenever the output is not
+uniquely determined by the observed inputs, as when the inputs are
+uncertain cross sections or when only sparse detector signals are
+known.  Normalizing flows give exact likelihoods through the change of
+variables $\log p(u)=\log p_0(z)-\log|\det J_f|$~[11]; diffusion
+models learn the score $\nabla\log p_t(u)$ of a noised distribution and
+generate samples by a reverse stochastic process~[12,13].  For linear
+Gaussian inverse problems,
+$y=Hu+\eta$ with $u\sim\mathcal N(m,C)$ and $\eta\sim\mathcal N(0,\Gamma)$,
+the posterior is known exactly,
+\[
+  C_p=(C^{-1}+H^T\Gamma^{-1}H)^{-1},\qquad
+  m_p=C_p(C^{-1}m+H^T\Gamma^{-1}y),
+\]
+which provides a rigorous calibration test before the methods are used
+on the nonlinear reactor problem.
+
+\subsection*{2.4 Uncertainty and validation}
+
+Predictive uncertainty must come from a specified source: uncertain
+inputs, measurement noise or model uncertainty.  Calibration
+(do nominal 90\% intervals contain the truth 90\% of the time?),
+proper scoring rules such as the continuous ranked probability score,
+and distribution-free conformal prediction are the tools for checking
+this~[3,4].  Verification (are the equations solved correctly?) and
+validation (is the model adequate?) are kept apart, and numerical,
+statistical and model-form errors are tracked separately.
+
+\subsection*{2.5 Research questions}
+
+\begin{enumerate}
+  \item How accurately and how much faster can neural operators
+  reproduce the flux, power distribution and $k_{\rm eff}$ of
+  multigroup diffusion problems, and how does the accuracy depend on
+  data size, resolution and distance from the training distribution?
+  \item Do the uncertainties of probabilistic surrogates agree with
+  those from direct Monte Carlo propagation through the solver, and
+  are they calibrated?
+  \item Can generative models give reliable posterior distributions
+  for the power field and material parameters from sparse detector
+  data, as judged against exact and MCMC references?
+  \item Are learned latent dynamics for reactor transients stable over
+  long times, and do they respect conservation and positivity better
+  or worse than linear reduced-order models?
+  \item When does physics-informed training help, and when is a
+  classical solver or a linear reduced model the better choice?
+\end{enumerate}
+
+\section*{3. Objectives of the Thesis}
+
+\subsection*{Objective 1: Reactor-physics solver and data (common part)}
+\begin{itemize}
+  \item Write a finite-difference or finite-volume solver for the
+  one- and two-group diffusion equation in one and two dimensions,
+  with power iteration for $k_{\rm eff}$.
+  \item Verify it against analytic solutions and the published
+  benchmark results, including convergence with mesh size.
+  \item Define parametrized families of problems (perturbed cross
+  sections, material layouts, control-rod insertions) and generate
+  training, validation, calibration and test sets split by independent
+  realizations.
+\end{itemize}
+
+\subsection*{Objective 2: Baselines and first surrogates (common part)}
+\begin{itemize}
+  \item Proper orthogonal decomposition (PCA/SVD) with
+  Gaussian-process or polynomial regression as a classical baseline.
+  \item Autoencoders, DeepONet and Fourier neural operators for the
+  steady-state problem; accuracy, cost and resolution transfer.
+\end{itemize}
+
+\subsection*{Objective 3 (Path A): Probabilistic neural operators}
+\begin{itemize}
+  \item Deep ensembles, Bayesian last layers or heteroscedastic
+  outputs, and conformal prediction for the surrogate.
+  \item Forward propagation of cross-section uncertainties to
+  $k_{\rm eff}$ and peaking factors, compared with Monte Carlo through
+  the solver; calibration and coverage studies.
+\end{itemize}
+
+\subsection*{Objective 4 (Path B): Generative inverse problems}
+\begin{itemize}
+  \item Conditional normalizing flows and score-based diffusion models
+  for $p(u\mid y)$ and $p(a\mid y)$ with sparse, noisy detector
+  readings $y$.
+  \item Validation on linear Gaussian problems with exact posteriors,
+  then on the nonlinear diffusion problem against MCMC; detector
+  placement and number.
+\end{itemize}
+
+\subsection*{Objective 5 (Path C): Reactor transients}
+\begin{itemize}
+  \item Point kinetics and one- or two-dimensional space-time kinetics
+  with delayed neutrons and Doppler feedback; implicit time
+  integration.
+  \item Latent dynamics with autoencoders, recurrent networks or
+  neural operators in time; error growth in long rollouts, positivity
+  and energy balance, compared with POD-Galerkin models.
+\end{itemize}
+
+\subsection*{Objective 6: Physical consistency and analysis (all paths)}
+\begin{itemize}
+  \item Physics-informed losses (residual of the diffusion equation,
+  neutron balance) and their effect on accuracy and data efficiency.
+  \item A complete error budget separating discretization, learning
+  and statistical errors; documentation of failures as well as
+  successes.
+\end{itemize}
+
+\subsection*{Objective 7: Possible extensions}
+\begin{itemize}
+  \item Coupling to a simple heat-conduction model of a fuel pin as a
+  genuine multiphysics problem.
+  \item Generative reduced-order models that combine paths A and C.
+  \item Data from an established reactor-physics code, if access can
+  be arranged.
+  \item Reinforcement learning for an abstract control problem built
+  on the learned transient surrogate, as a comparison of
+  decision-making with simulation.
+\end{itemize}
+
+\section*{4. Methods and Tools}
+
+\begin{itemize}
+  \item \textbf{Numerical methods:} finite-difference and
+  finite-volume discretizations, sparse linear algebra, power and
+  Krylov iterations for the eigenvalue problem, implicit and stiff
+  time integrators, singular value decomposition.
+  \item \textbf{Machine learning:} PyTorch or JAX; DeepONet, Fourier
+  neural operators, autoencoders, PINNs, normalizing flows (RealNVP and
+  neural spline flows), score-based diffusion models, deep ensembles, building on the FYS5429 material~[17].
+  \item \textbf{Statistics:} Monte Carlo uncertainty propagation,
+  Markov-chain Monte Carlo, Gaussian processes, calibration,
+  continuous ranked probability score, conformal prediction.
+  \item \textbf{Software:} the solvers are written in Python with
+  NumPy and SciPy, with C++ or Fortran for the expensive parts of data
+  generation; all methods are documented and reproducible in Jupyter
+  notebooks, collected as a Jupyter book.  Production training runs
+  use GPUs.
+  \item \textbf{Data:} only openly documented benchmark problems and
+  data generated by the student's own verified solver; no operational
+  reactor data are needed.
+\end{itemize}
+
+\section*{5. Work Plan and Milestones (One-Year Timeline)}
+
+\subsection*{Semester 1 (Months 1--6)}
+
+\textbf{Months 1--2: Reactor physics and the classical solver}
+\begin{itemize}
+    \item Neutron diffusion theory, multigroup equations and kinetics;
+    literature on scientific machine learning in nuclear engineering.
+    \item One- and two-group diffusion solver in one and two
+    dimensions; verification against analytic results and benchmarks.
+\end{itemize}
+\textbf{Deliverable:} Written summary of the theory and a verified
+solver with convergence study.
+
+\bigskip
+
+\textbf{Months 3--4: Data and baseline surrogates}
+\begin{itemize}
+    \item Parametrized problem families and data sets with independent
+    splits.
+    \item POD and Gaussian-process baseline; DeepONet and Fourier
+    neural operator for the steady-state problem; choice of path.
+\end{itemize}
+\textbf{Deliverable:} Documented data sets and a benchmark of baseline
+and neural-operator surrogates (accuracy, cost, resolution transfer).
+
+\bigskip
+
+\textbf{Months 5--6: First results on the chosen path}
+\begin{itemize}
+    \item Path~A: ensembles and conformal prediction; first
+    uncertainty propagation to $k_{\rm eff}$.
+    \item Path~B: normalizing flow and diffusion model on the linear
+    Gaussian inverse problem with exact posterior.
+    \item Path~C: point kinetics and one-dimensional space-time
+    kinetics solver; first latent-dynamics model.
+\end{itemize}
+\textbf{Deliverable:} First results of the chosen path, written up as a
+draft chapter.
+
+\subsection*{Semester 2 (Months 7--12)}
+
+\textbf{Months 7--8: Main development}
+\begin{itemize}
+    \item Path~A: calibrated probabilistic operator for the
+    two-dimensional problem, compared with Monte Carlo propagation.
+    \item Path~B: posterior reconstruction of power fields and
+    parameters from sparse detectors, compared with MCMC.
+    \item Path~C: two-dimensional transients with feedback; long
+    rollouts compared with POD-Galerkin.
+\end{itemize}
+\textbf{Deliverable:} Working implementation of the main method of the
+chosen path.
+
+\bigskip
+
+\textbf{Months 9--10: Systematic studies and one extension}
+\begin{itemize}
+    \item Physics-informed losses, data efficiency,
+    out-of-distribution tests, error budgets.
+    \item One extension from Objective~7.
+\end{itemize}
+\textbf{Deliverable:} Benchmark results and drafts of the results
+chapters.
+
+\bigskip
+
+\textbf{Months 11--12: Analysis and thesis writing}
+\begin{itemize}
+    \item Final analysis, Jupyter book with codes, thesis writing.
+\end{itemize}
+\textbf{Deliverable:} Completed thesis and defense presentation.
+
+\section*{6. Expected Outcomes}
+
+\begin{itemize}
+  \item A verified, documented multigroup diffusion and kinetics code
+  and open benchmark data sets for scientific machine learning.
+  \item A quantitative comparison of neural operators, generative
+  models and classical reduced-order models in terms of accuracy,
+  cost, calibration and physical consistency.
+  \item A clear error budget that separates discretization, learning
+  and statistical errors, and guidelines for when learned surrogates
+  can be trusted.
+  \item Skills in numerical analysis, Bayesian statistics and deep
+  learning that are in demand both in research and in industry, and,
+  depending on the results, a contribution to a scientific article.
+\end{itemize}
+
+\section*{7. References}
+\sloppy
+
+\begin{enumerate}
+    \item K.~Azizzadenesheli, N.~Kovachki, Z.~Li, M.~Liu-Schiaffini, J.~Kossaifi and A.~Anandkumar, \textit{Neural operators for accelerating scientific simulations and design}, Nat.\ Rev.\ Phys.\ \textbf{6}, 320 (2024), \href{https://arxiv.org/abs/2309.15325}{arXiv:2309.15325}.
+    \item G.~E.~Karniadakis, I.~G.~Kevrekidis, L.~Lu, P.~Perdikaris, S.~Wang and L.~Yang, \textit{Physics-informed machine learning}, Nat.\ Rev.\ Phys.\ \textbf{3}, 422 (2021).
+    \item X.~Wu \textit{et al.}, \textit{Uncertainty quantification for data-driven machine learning models in nuclear engineering applications: where we are and what do we need?}, Nucl.\ Sci.\ Eng.\ (2026), \href{https://arxiv.org/abs/2503.17385}{arXiv:2503.17385}.
+    \item OECD Nuclear Energy Agency, Task Force on Artificial Intelligence and Machine Learning for Scientific Computing in Nuclear Engineering, \url{https://www.oecd-nea.org}.
+    \item K.~Kobayashi and S.~B.~Alam, \textit{Deep neural operator-driven real-time inference to enable digital twin solutions for nuclear energy systems}, Sci.\ Rep.\ \textbf{14}, 2101 (2024), \href{https://arxiv.org/abs/2308.07523}{arXiv:2308.07523}.
+    \item L.~Lu, P.~Jin, G.~Pang, Z.~Zhang and G.~E.~Karniadakis, \textit{Learning nonlinear operators via DeepONet}, Nat.\ Mach.\ Intell.\ \textbf{3}, 218 (2021).
+    \item Z.~Li \textit{et al.}, \textit{Fourier neural operator for parametric partial differential equations}, ICLR (2021), \href{https://arxiv.org/abs/2010.08895}{arXiv:2010.08895}.
+    \item M.~Raissi, P.~Perdikaris and G.~E.~Karniadakis, \textit{Physics-informed neural networks}, J.\ Comput.\ Phys.\ \textbf{378}, 686 (2019).
+    \item Y.~Yang \textit{et al.}, \textit{A data-enabled physics-informed neural network with comprehensive numerical study on solving neutron diffusion eigenvalue problems}, Nucl.\ Sci.\ Eng.\ (2023), \href{https://arxiv.org/abs/2208.13483}{arXiv:2208.13483}.
+    \item D.~P.~Kingma and M.~Welling, \textit{Auto-encoding variational Bayes}, ICLR (2014), \href{https://arxiv.org/abs/1312.6114}{arXiv:1312.6114}.
+    \item G.~Papamakarios, E.~Nalisnick, D.~J.~Rezende, S.~Mohamed and B.~Lakshminarayanan, \textit{Normalizing flows for probabilistic modeling and inference}, J.\ Mach.\ Learn.\ Res.\ \textbf{22}, 1 (2021).
+    \item J.~Ho, A.~Jain and P.~Abbeel, \textit{Denoising diffusion probabilistic models}, NeurIPS (2020), \href{https://arxiv.org/abs/2006.11239}{arXiv:2006.11239}.
+    \item Y.~Song \textit{et al.}, \textit{Score-based generative modeling through stochastic differential equations}, ICLR (2021), \href{https://arxiv.org/abs/2011.13456}{arXiv:2011.13456}.
+    \item R.~S.~Sutton and A.~G.~Barto, \textit{Reinforcement Learning: An Introduction}, 2nd ed., MIT Press (2018).
+    \item J.~J.~Duderstadt and L.~J.~Hamilton, \textit{Nuclear Reactor Analysis}, Wiley (1976).
+    \item Argonne Code Center, \textit{Benchmark Problem Book}, ANL-7416, Suppl.~2 (1977) (IAEA two- and three-dimensional PWR benchmarks).
+    \item M.~Hjorth-Jensen, \textit{Advanced machine learning for the physical sciences} (FYS5429 lecture notes), \url{https://github.com/CompPhysics/AdvancedMachineLearning}.
+\end{enumerate}
+
+\end{document}
