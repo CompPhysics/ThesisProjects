@@ -1,0 +1,322 @@
+% np_slides.tex
+% Advice to a student: reinforcement learning or generative deep learning
+% for a thesis on numerical simulations of nuclear reactors.
+% Beamer version of np.txt, written directly to the student.
+\documentclass[aspectratio=169,11pt]{beamer}
+\usetheme{Madrid}
+\usecolortheme{dove}
+\setbeamercolor{structure}{fg=blue!55!black}
+\setbeamertemplate{navigation symbols}{}
+\setbeamertemplate{footline}[frame number]
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage{amsmath,amssymb,bm}
+\usepackage{booktabs}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning}
+\usepackage{hyperref}
+
+\newcommand{\E}{\mathbb{E}}
+
+\title[RL or generative learning?]{Reinforcement learning or generative deep learning?}
+\subtitle{My advice for your thesis on nuclear reactor simulations}
+\author[M.~Hjorth-Jensen]{Morten Hjorth-Jensen}
+\institute{Department of Physics, University of Oslo}
+\date{}
+
+\begin{document}
+
+\begin{frame}
+  \titlepage
+\end{frame}
+
+%--------------------------------------------------------------
+\begin{frame}{The short answer}
+  \begin{block}{My recommendation}
+    Start with \textbf{generative deep learning and scientific machine
+    learning}, not with reinforcement learning (RL).
+  \end{block}
+  \vspace{0.3cm}
+  \begin{itemize}
+    \item Your choice should follow from what you actually want to do:
+      \begin{itemize}
+        \item simulate physical processes,
+        \item quantify uncertainties,
+        \item solve inverse problems, or
+        \item study sequential decision-making.
+      \end{itemize}
+    \item RL and generative deep learning solve \textbf{different
+      mathematical problems}. They are not two flavours of the same
+      thing.
+    \item If your goal is simulation, the first three point you towards
+      generative methods. Only the last one points to RL.
+  \end{itemize}
+\end{frame}
+
+%--------------------------------------------------------------
+\section{Which method for which problem}
+\begin{frame}{Match the method to your research question}
+  \small
+  \begin{tabular}{p{0.52\textwidth}p{0.40\textwidth}}
+    \toprule
+    If you want to work on \dots & then use \dots \\
+    \midrule
+    Surrogates for expensive simulations & Neural operators, deep learning \\
+    Uncertainty quantification & Normalizing flows, diffusion models \\
+    Synthetic simulation data & Generative models \\
+    Fields from sparse observations & Generative models, PINNs \\
+    Multiphysics modelling & Physics-informed ML, neural operators \\
+    Time-dependent simulations & Neural operators, RNNs, transformers \\
+    Decisions in abstract simulation environments & Reinforcement learning \\
+    Anomaly detection & Autoencoders, probabilistic generative models \\
+    \bottomrule
+  \end{tabular}
+  \vspace{0.2cm}
+
+  With your background in physics and computational science, I think the
+  \textbf{first six rows} give you the most interesting research. They
+  combine numerical mathematics, statistical physics and modern machine
+  learning.
+\end{frame}
+
+%--------------------------------------------------------------
+\section{Generative deep learning}
+\begin{frame}{Why generative models are interesting for you}
+  With a generative model you learn a \textbf{probability distribution},
+  not just an expectation value.
+  \vspace{0.2cm}
+  \begin{columns}[T]
+    \begin{column}{0.48\textwidth}
+      \textbf{Supervised learning} learns a map
+      \[
+        \bm{x}\longrightarrow \bm{y}=f_{\bm{\theta}}(\bm{x}).
+      \]
+      You get one answer for each input.
+    \end{column}
+    \begin{column}{0.48\textwidth}
+      \textbf{A conditional generative model} learns
+      \[
+        p_{\bm{\theta}}(\bm{y}\mid\bm{x}).
+      \]
+      You get the whole distribution of possible answers.
+    \end{column}
+  \end{columns}
+  \vspace{0.4cm}
+  With the distribution in hand you can study
+  \begin{itemize}
+    \item correlations and fluctuations,
+    \item uncertainties,
+    \item alternative realizations of the same physical system.
+  \end{itemize}
+\end{frame}
+
+%--------------------------------------------------------------
+\begin{frame}{The methods I want you to learn}
+  \small
+  \begin{tabular}{p{0.33\textwidth}p{0.45\textwidth}l}
+    \toprule
+    Method & Why it matters & Priority \\
+    \midrule
+    Variational autoencoders (VAEs) & Dimensionality reduction, latent-space representations & High \\
+    Normalizing flows & Distributions, Bayesian inference, uncertainty quantification & \textbf{Very high} \\
+    Diffusion models & Correlated physical fields, probabilistic predictions & \textbf{Very high} \\
+    GANs & Synthetic data generation & Medium \\
+    Fourier neural operators (FNOs) & Solution operators for PDEs & \textbf{Very high} \\
+    DeepONet & Mappings between functions & \textbf{Very high} \\
+    PINNs & Physical laws built into the learning & High \\
+    \bottomrule
+  \end{tabular}
+  \vspace{0.3cm}
+
+  Strictly speaking, the last three are not generative models. You can,
+  however, combine them with generative methods, and that is where I see
+  the most promising work.
+\end{frame}
+
+%--------------------------------------------------------------
+\section{Neural operators meet generative models}
+\begin{frame}{The direction I find most exciting}
+  In numerical mathematics you solve equations of the form
+  \[
+    \mathcal{L}_{\lambda}\,u(\bm{r},t)=f(\bm{r},t).
+  \]
+  \begin{itemize}
+    \item A \textbf{neural operator} learns the solution operator, a map
+      between function spaces.
+    \item A \textbf{generative model} gives you a probabilistic
+      description of the solutions.
+  \end{itemize}
+  \vspace{0.2cm}
+  \centering
+  \begin{tikzpicture}[
+      box/.style={draw, rounded corners, fill=blue!8, minimum height=0.9cm,
+        text width=2.9cm, align=center, font=\small},
+      >={Stealth}]
+    \node[box] (in) {Inputs $\lambda$, $f$\\(cross sections, sources)};
+    \node[box, right=0.8cm of in] (op) {Neural operator\\$\mathcal{G}_{\bm\theta}:\lambda\mapsto u$};
+    \node[box, right=0.8cm of op] (gen) {Generative model\\$p_{\bm\theta}(u\mid\lambda)$};
+    \node[box, right=0.8cm of gen] (out) {Predictions with\\uncertainties};
+    \draw[->] (in) -- (op);
+    \draw[->] (op) -- (gen);
+    \draw[->] (gen) -- (out);
+  \end{tikzpicture}
+\end{frame}
+
+\begin{frame}{Why this direction pays off for you}
+  Working here, you will combine several fields at once:
+  \begin{itemize}
+    \item numerical solution of partial differential equations,
+    \item Bayesian statistics,
+    \item reduced-order modelling,
+    \item scientific computing,
+    \item deep learning.
+  \end{itemize}
+  \vspace{0.3cm}
+  This is a strong and broad training, and it keeps your options open
+  after the thesis.
+\end{frame}
+
+%--------------------------------------------------------------
+\section{Where reinforcement learning fits}
+\begin{frame}{Reinforcement learning solves a different problem}
+  In RL you do not learn a distribution of physical solutions. You look
+  for a \textbf{policy} $\pi_{\bm\theta}$ that maximizes the expected
+  cumulative reward
+  \[
+    J(\bm{\theta})=\E_{\pi_{\bm{\theta}}}\left[\sum_{t=0}^{T}\gamma^{t}R_{t}\right].
+  \]
+  \begin{itemize}
+    \item RL belongs to \textbf{decision-making and control theory}.
+    \item It is not a tool for simulating the physics itself.
+  \end{itemize}
+\end{frame}
+
+\begin{frame}{The problems you would face with RL here}
+  \begin{itemize}
+    \item You may need a \textbf{very large number of simulations} to
+      train.
+    \item \textbf{Convergence and generalization} can be hard to
+      establish.
+    \item The learned policy may \textbf{exploit inaccuracies} in your
+      simulator.
+    \item \textbf{Safety guarantees} and independent verification are
+      particularly demanding.
+  \end{itemize}
+  \vspace{0.3cm}
+  \begin{block}{So my advice is}
+    Treat RL as a \textbf{complementary} topic. If you want to try it,
+    start with generic control benchmarks, not autonomous reactor
+    operation.
+  \end{block}
+\end{frame}
+
+%--------------------------------------------------------------
+\section{Possible thesis topics}
+\begin{frame}{Topics I would rank for you}
+  Ranked by scientific interest for a computational physics student:
+  \vspace{0.2cm}
+
+  \begin{tabular}{cl}
+    \toprule
+    Rank & Research direction \\
+    \midrule
+    1 & Physics-informed generative models for uncertainty quantification \\
+    2 & Probabilistic neural operators for scientific simulations \\
+    3 & Normalizing flows for Bayesian inverse problems \\
+    4 & Diffusion models for spatiotemporal physical systems \\
+    5 & Generative reduced-order models for multiphysics problems \\
+    6 & Reinforcement learning for abstract dynamical systems and control \\
+    \bottomrule
+  \end{tabular}
+  \vspace{0.3cm}
+  \begin{itemize}
+    \item \textbf{Master's thesis:} pick one of the first three.
+    \item \textbf{PhD thesis:} combine neural operators, generative models
+      and rigorous uncertainty quantification into one coherent
+      programme.
+  \end{itemize}
+\end{frame}
+
+\begin{frame}{How this fits our MSc project}
+  \begin{itemize}
+    \item The project description \emph{Scientific machine learning for
+      nuclear reactor simulations} (\texttt{scimlreactors.tex}) builds on
+      exactly this advice.
+    \item You write your own multigroup diffusion and kinetics solver on
+      open benchmarks, and then choose a path:
+      \begin{itemize}
+        \item \textbf{A:} probabilistic neural operators and uncertainty
+          quantification,
+        \item \textbf{B:} normalizing flows and diffusion models for
+          inverse problems with sparse detectors,
+        \item \textbf{C:} learned reduced-order models for transients.
+      \end{itemize}
+    \item RL appears there only as a possible extension.
+  \end{itemize}
+\end{frame}
+
+%--------------------------------------------------------------
+\section{Literature}
+\begin{frame}{What you should read first}
+  \footnotesize
+  \begin{itemize}
+    \item K.~Azizzadenesheli \emph{et al.}, \emph{Neural operators for
+      accelerating scientific simulations and design}, Nature Reviews
+      Physics \textbf{6}, 320--328 (2024).
+      An excellent general introduction to neural operators.
+    \item K.~Kobayashi and S.~B.~Alam, \emph{Deep neural operator-driven
+      real-time inference to enable digital twin solutions for nuclear
+      energy systems}, Scientific Reports \textbf{14}, 2101 (2024).
+      Shows the link to nuclear engineering.
+    \item Wu \emph{et al.}, \emph{Uncertainty quantification for
+      data-driven machine learning models in nuclear engineering
+      applications: where we are and what do we need?}, Nuclear Science
+      and Engineering \textbf{200}, 1798--1820 (2026).
+      Read this for predictive credibility.
+    \item OECD Nuclear Energy Agency, Task Force on Artificial Intelligence
+      and Machine Learning for Scientific Computing in Nuclear
+      Engineering. Its programme includes deep generative learning,
+      probabilistic ML, uncertainty quantification and validation.
+    \item North Carolina State University, ARTISANS (Artificial
+      Intelligence for Simulation of Advanced Nuclear Systems), with a
+      dedicated programme on deep generative modelling.
+  \end{itemize}
+\end{frame}
+
+%--------------------------------------------------------------
+\section{My recommendation}
+\begin{frame}{What I recommend you do}
+  If you continue to a PhD in this area, a theme I would supervise is
+  \begin{block}{}
+    \centering
+    \emph{Physics-informed generative deep learning and neural operators
+    for predictive scientific computing in nuclear energy systems.}
+  \end{block}
+  \vspace{0.2cm}
+  Throughout your project, put weight on
+  \begin{itemize}
+    \item uncertainty quantification and Bayesian inference,
+    \item conservation laws and numerical accuracy,
+    \item independent validation.
+  \end{itemize}
+  \vspace{0.2cm}
+  What you learn carries over to materials science, fluid dynamics and
+  many-body physics.
+\end{frame}
+
+\begin{frame}{Before you decide}
+  \begin{itemize}
+    \item My advice assumes your main goal is \textbf{physical
+      simulation}, not reactor control. If control is what really
+      interests you, let us talk again.
+    \item The ranking is my scientific judgement, not a bibliometric
+      ranking.
+    \item We will adapt it to your mathematical background and to the
+      validated simulation data you can get access to.
+  \end{itemize}
+  \vspace{0.5cm}
+  \centering
+  \Large Come and talk to me when you have read the first papers.
+\end{frame}
+
+\end{document}
