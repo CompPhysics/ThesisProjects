@@ -1,0 +1,367 @@
+\documentclass[12pt,a4paper]{article}
+\usepackage{amsmath,amsfonts,amssymb}
+\usepackage{hyperref}
+\usepackage{enumitem}
+\usepackage{geometry}
+\geometry{margin=2.5cm}
+\emergencystretch=2em
+
+\begin{document}
+
+\begin{center}
+    {\Large \textbf{Master Thesis Project in Quantum Information Science and Technology}}\\[0.3cm]
+    {\large \textbf{Unitary Coupled Cluster Theory for the Pairing Hamiltonian on Quantum Computers: Trotterization, Variational Optimization and Parametric Matrix Model Emulators}}\\[0.2cm]
+    \vspace{0.3cm}
+    {Duration: One Year (60 ECTS)}
+\end{center}
+
+\vspace{1cm}
+
+\section*{1. Introduction}
+
+Coupled cluster (CC) theory is one of the most accurate and widely used
+methods for the quantum many-body problem in nuclear physics and
+quantum chemistry.  Its standard form is not unitary and cannot be
+implemented directly on a quantum computer.  The \emph{unitary coupled
+cluster} (UCC) ansatz,
+\[
+  |\Psi(\boldsymbol\theta)\rangle
+  =e^{T(\boldsymbol\theta)-T^\dagger(\boldsymbol\theta)}|\Phi_0\rangle ,
+\]
+is variational and unitary, and is the most studied physically
+motivated ansatz for the variational quantum eigensolver
+(VQE)~[1--3].  On a classical computer UCC is expensive because the
+Baker--Campbell--Hausdorff expansion of the similarity-transformed
+Hamiltonian does not terminate.  On a quantum computer the exponential
+is instead split into a product of exponentials of single excitation
+operators by a Trotter--Suzuki factorization.  The result is a new
+ansatz whose energy depends on the number of Trotter steps and on the
+ordering of the factors~[4,5].
+
+This thesis treats UCC as a many-body method and studies it in depth
+for the pairing Hamiltonian~[6--8], which is exactly solvable, maps to
+one qubit per level, and has a transition from a normal to a paired
+(superfluid) state where standard CC theory with doubles (CCD) is known
+to break down~[9].  The questions are what Trotterized UCC gains over
+classical CC theory in this regime, what it costs in circuit depth and
+in the number of measurements, and how the cost can be reduced.  For
+the last question the project uses \emph{parametric matrix models}
+(PMMs)~[10], machine-learning models built from Hermitian matrices
+whose eigenvalues and eigenvectors give the outputs.  A PMM is used
+both as an emulator of the variational energy surface, which can
+replace most circuit evaluations in the optimization, and as a tool to
+extrapolate energies and observables to an infinite number of Trotter
+steps and across the pairing transition.
+
+The project is a companion to the thesis on PMMs for quantum dynamics,
+where Trotterized UCC circuits appear as one of three paths and serve
+as a data source for the PMM.  In the present project the many-body
+method is the object of study: the variational optimization of the
+amplitudes, the comparison with exact and classical CC results, the
+role of operator ordering and of measurement noise, and the size of
+the systems that can be handled.
+
+\section*{2. Scientific Background and Motivation}
+
+\textbf{The pairing Hamiltonian.}  The pairing Hamiltonian
+\[
+  H=\sum_{p}\varepsilon_p N_p-G\sum_{p,q}P_p^\dagger P_q ,
+\]
+with single-particle energies $\varepsilon_p$, number operators $N_p$,
+pair creation operators $P_p^\dagger=a^\dagger_{p+}a^\dagger_{p-}$ and
+pairing strength $G$, is a minimal model of nuclear pairing and
+superconductivity~[7,8].  Without broken pairs the pairs behave as
+hard-core bosons, and with an occupied pair level mapped to the qubit
+state $|1\rangle$ one obtains, without Jordan--Wigner strings,
+\[
+  H=\sum_p\bigl(2\varepsilon_p-G\bigr)\frac{1-Z_p}{2}
+   -\frac{G}{2}\sum_{p<q}\bigl(X_pX_q+Y_pY_q\bigr).
+\]
+The model is solved exactly by the Richardson equations~[6] and by
+diagonalization in the space of fixed pair number, which gives
+reference results for 10--20 levels.  Mean-field theory (Hartree--Fock
+and BCS), many-body perturbation theory and CCD can be applied and
+compared with the exact solution; CCD is accurate for weak pairing but
+fails as $G$ approaches and passes the critical strength~[9].
+
+\textbf{UCC with pair excitations.}  With a reference state
+$|\Phi_0\rangle$ where the lowest levels $i$ are occupied by pairs and
+the levels $a$ are empty, the pair UCC ansatz uses the anti-Hermitian
+generators $\tau_{ai}=P_a^\dagger P_i-P_i^\dagger P_a$.  In the qubit
+form each factor $\exp(\theta_{ai}\tau_{ai})$ is a Givens rotation
+between the states $|1_i0_a\rangle$ and $|0_i1_a\rangle$ and needs only
+a few two-qubit gates.  Since the $\tau_{ai}$ do not commute, a circuit
+implements
+\[
+  U_n(\boldsymbol\theta)
+  =\Bigl[\prod_{(a,i)}\exp\bigl(\theta_{ai}\tau_{ai}/n\bigr)\Bigr]^{n},
+  \qquad
+  E_n(\boldsymbol\theta;G)
+  =\langle\Phi_0|U_n^\dagger(\boldsymbol\theta)\,H\,
+   U_n(\boldsymbol\theta)|\Phi_0\rangle ,
+\]
+and the UCC ansatz is the limit $n\to\infty$.  For finite $n$ the
+circuit is a variational ansatz of its own once the amplitudes are
+optimized for that $n$, and with a suitable ordering of the factors a
+single product of exponentials can represent any state (the
+disentangled form of UCC~[4]).  Generalized pair excitations and
+repeated layers ($k$-UpCCGSD~[11]) and an adaptive choice of operators
+(ADAPT-VQE~[12]) are alternatives with shallower circuits.  Pair UCC
+and related ans\"atze have been applied to pairing and to nuclear
+shell-model Hamiltonians on quantum computers~[13,14].
+
+\textbf{Cost and emulators.}  A VQE optimization requires the energy
+and its gradient for many values of $\boldsymbol\theta$, each estimated
+from a finite number of measurements, and studies over $G$, over the
+level spacing and over $n$ multiply this cost.  The function
+$E_n(\boldsymbol\theta;G)$ is the lowest-order expectation value of a
+Hamiltonian that depends smoothly on its parameters, which is exactly
+the structure a PMM reproduces~[10].  A PMM with primary matrices of, for example, the form
+\[
+  M(\boldsymbol\theta,G,1/n)=M_0+G\,M_G+\frac1n\,M_{n}
+  +\sum_{j}\bigl(\cos\theta_j\,A_j+\sin\theta_j\,B_j\bigr)
+\]
+(the trigonometric dependence mirrors the rotation angles of the
+gates), trained on a limited number of circuit evaluations, can be
+used as a surrogate in the optimization, to extrapolate optimized
+energies to $n\to\infty$, and to continue the results in $G$ through
+the pairing transition, in the spirit of eigenvector
+continuation~[15].
+
+\textbf{Research questions.}
+\begin{enumerate}
+  \item How do the energies and pair occupations of the Trotterized
+  pair UCC ansatz, with amplitudes optimized for each number of steps
+  and each ordering, compare with exact UCC, with the exact solution
+  and with CCD, in particular in the region of strong pairing where CCD
+  breaks down?
+  \item What circuit depth and how many measurements are needed for a
+  given accuracy, and how does this scale with the number of levels
+  and pairs, with and without shot noise and device noise?
+  \item Can a PMM emulator of the energy surface replace most circuit
+  evaluations in the optimization, and how many evaluations does it
+  save for the same final accuracy?
+  \item Can a PMM extrapolate optimized energies and observables to an
+  infinite number of Trotter steps and from weak to strong pairing,
+  and how does it compare with polynomial extrapolation, Gaussian
+  processes, neural networks and eigenvector continuation?
+\end{enumerate}
+
+\section*{3. Objectives of the Thesis}
+
+\subsection*{Objective 1: Pairing Hamiltonian and classical reference methods}
+\begin{itemize}
+  \item Study the pairing Hamiltonian, its symmetries (pair number,
+  seniority) and its qubit form, and the theory of CC and UCC.
+  \item Write codes for exact diagonalization in the space of fixed
+  pair number, the Richardson equations, Hartree--Fock and BCS,
+  second-order perturbation theory, CCD and pair CCD, for equally
+  spaced levels and for realistic single-particle energies.
+  \item Map the breakdown of CCD as a function of $G$ and of the number
+  of levels and pairs, as the benchmark for the quantum calculations.
+\end{itemize}
+
+\subsection*{Objective 2: Trotterized UCC circuits}
+\begin{itemize}
+  \item Implement exact pair UCC classically (matrix exponential in the
+  space of fixed pair number) and the Trotterized circuits with
+  Givens-rotation gates; verify the two against each other.
+  \item Determine gate counts and circuit depths for different numbers
+  of levels and pairs, and for different orderings of the factors.
+  \item Study the dependence of the energy on $n$ and on the ordering
+  for fixed amplitudes (e.g.\ amplitudes from CCD) and the size of the
+  Trotter error compared with commutator bounds.
+\end{itemize}
+
+\subsection*{Objective 3: Variational optimization}
+\begin{itemize}
+  \item Optimize the amplitudes for each $n$ and ordering with
+  gradient-based (parameter-shift rule~[16]) and gradient-free
+  optimizers, and compare optimized energies with exact UCC, with the
+  exact solution and with CCD over a range of $G$.
+  \item Include the statistical error from a finite number of
+  measurements and the errors of noisy simulators; determine the
+  number of measurements needed for a given accuracy.
+  \item Compare the pair UCC ansatz with $k$-UpCCGSD and with an
+  ADAPT-type choice of operators in accuracy, depth and number of
+  parameters.
+\end{itemize}
+
+\subsection*{Objective 4: PMM emulators and extrapolation}
+\begin{itemize}
+  \item Implement PMMs for $E_n(\boldsymbol\theta;G)$ and for the pair
+  occupations, with primary matrices affine in $G$ and $1/n$ and
+  trigonometric in the amplitudes, and secondary matrices for the
+  observables.
+  \item Use the PMM as a surrogate in the VQE: train on a small set of
+  circuit evaluations, optimize on the PMM, and add new circuit
+  evaluations where the PMM is uncertain.  Count the circuit
+  evaluations saved for the same accuracy.
+  \item Extrapolate optimized energies and observables to $n\to\infty$
+  from circuits with few steps, and in $G$ from the weak- to the
+  strong-pairing region.  Compare with polynomial extrapolation,
+  Gaussian processes, multilayer perceptrons and eigenvector
+  continuation.
+\end{itemize}
+
+\subsection*{Objective 5: Performance analysis and interpretation}
+\begin{itemize}
+  \item Summarize accuracy against cost (circuit depth, measurements,
+  classical computing time) for UCC, CCD and the PMM-assisted UCC, as
+  functions of system size and pairing strength.
+  \item Compare the spectra of the learned PMM matrices with the
+  low-lying spectrum of the pairing Hamiltonian, and study avoided
+  crossings as functions of $G$ and $1/n$.
+  \item Identify where the methods fail and why.
+\end{itemize}
+
+\subsection*{Objective 6: Possible extensions}
+\begin{itemize}
+  \item Broken pairs (seniority different from zero), which require
+  the full fermionic Jordan--Wigner mapping.
+  \item Number-projected BCS or antisymmetrized geminal power
+  references~[13] instead of the Hartree--Fock reference.
+  \item Realistic nuclear pairing, e.g.\ single-particle levels of the
+  tin isotopes, or a small shell-model space.
+  \item Excited states with the variational quantum deflation method
+  or quantum subspace expansion, with a PMM for several eigenvalues.
+  \item A small calculation on quantum hardware (IBM Quantum) with
+  error mitigation, used as training data for the PMM.
+\end{itemize}
+
+\section*{4. Methods and Tools}
+
+\begin{itemize}
+  \item \textbf{Classical many-body codes:} exact diagonalization,
+  Richardson equations, Hartree--Fock, BCS, perturbation theory and CCD
+  in Python with NumPy and SciPy, with C++ or Fortran (object
+  oriented) for the larger numbers of levels; the codes of the
+  many-body course FYS4480 and of Refs.~[8,17] are a starting point.
+  \item \textbf{Quantum circuits:} Qiskit or PennyLane, with exact
+  state-vector simulation up to about 20 qubits, sampling with a
+  finite number of shots, and noisy simulators with device noise
+  models; IBM Quantum for an optional hardware run.
+  \item \textbf{Optimization:} SciPy optimizers (BFGS, COBYLA, SPSA)
+  and the parameter-shift rule for gradients.
+  \item \textbf{Parametric matrix models:} Python with PyTorch or JAX
+  for automatic differentiation of eigenvalue problems; the examples
+  of Ref.~[10] serve as reference; scikit-learn for Gaussian processes
+  and the other baselines.
+  \item \textbf{Documentation:} all codes and results under version
+  control (git) and documented in Jupyter notebooks, so that every
+  figure in the thesis can be reproduced.
+  \item \textbf{Useful background:} quantum mechanics (FYS4110),
+  many-body physics (FYS4480), quantum computing (FYS5419) and machine
+  learning (FYS-STK4155), with the lecture notes and codes of
+  Ref.~[17].
+\end{itemize}
+
+\section*{5. Work Plan and Milestones (One-Year Timeline)}
+
+\subsection*{Semester 1 (Months 1--6)}
+
+\textbf{Months 1--2: Theory and classical reference codes}
+\begin{itemize}
+    \item Pairing Hamiltonian, CC and UCC theory, Trotter formulas,
+    VQE and PMMs.
+    \item Exact diagonalization, Richardson equations, Hartree--Fock
+    and perturbation theory for the pairing model.
+\end{itemize}
+\textbf{Deliverable:} Written summary of the theory and verified exact
+reference results.
+
+\bigskip
+
+\textbf{Months 3--4: Coupled cluster and UCC circuits}
+\begin{itemize}
+    \item CCD and pair CCD codes; map of the breakdown of CCD in $G$.
+    \item Exact pair UCC and Trotterized circuits; gate counts; energy
+    against $n$ and ordering for fixed amplitudes.
+\end{itemize}
+\textbf{Deliverable:} CCD and UCC codes, tested against each other and
+against the exact solution.
+
+\bigskip
+
+\textbf{Months 5--6: Variational optimization}
+\begin{itemize}
+    \item VQE with optimized amplitudes for each $n$ and ordering, over
+    a range of $G$; comparison with exact UCC, CCD and the exact
+    solution.
+    \item Shot noise and number of measurements.
+\end{itemize}
+\textbf{Deliverable:} Optimized UCC results for small systems and a
+first comparison with CCD.
+
+\subsection*{Semester 2 (Months 7--12)}
+
+\textbf{Months 7--8: PMM emulators}
+\begin{itemize}
+    \item PMM code; PMMs for the energy surface and the occupations;
+    PMM-assisted optimization and the count of circuit evaluations
+    saved.
+\end{itemize}
+\textbf{Deliverable:} Working PMM emulator, tested in the VQE loop.
+
+\bigskip
+
+\textbf{Months 9--10: Extrapolation, larger systems and benchmarks}
+\begin{itemize}
+    \item Extrapolation in $1/n$ and in $G$; comparison with the
+    baselines; larger numbers of levels and pairs; noisy simulators;
+    one extension of Objective~6, depending on progress.
+\end{itemize}
+\textbf{Deliverable:} Benchmark results and drafts of the results
+chapters.
+
+\bigskip
+
+\textbf{Months 11--12: Writing and final submission}
+\begin{itemize}
+    \item Analysis and interpretation (Objective~5), completion of the
+    thesis manuscript (theory and methods chapters are written
+    continuously during the year) and preparation of the final
+    presentation.
+\end{itemize}
+\textbf{Deliverable:} Completed thesis and defense presentation.
+
+\section*{6. Expected Outcomes}
+
+\begin{itemize}
+    \item A tested set of classical and quantum codes for the pairing
+    Hamiltonian: exact solution, CCD, exact and Trotterized UCC, and
+    VQE with shot and device noise.
+    \item A quantitative comparison of Trotterized UCC with CCD and with
+    the exact solution through the pairing transition, with the cost
+    in circuit depth and measurements.
+    \item PMM emulators that reduce the number of circuit evaluations
+    in the optimization and extrapolate to an infinite number of
+    Trotter steps and to strong pairing, benchmarked against standard
+    methods.
+    \item A master thesis and, depending on the results, a
+    contribution to a scientific article.
+\end{itemize}
+
+\section*{7. References}
+
+\begin{enumerate}
+    \item A.~Peruzzo \textit{et al.}, \textit{A variational eigenvalue solver on a photonic quantum processor}, Nat.\ Commun.\ \textbf{5}, 4213 (2014).
+    \item J.~Romero, R.~Babbush, J.~R.~McClean, C.~Hempel, P.~J.~Love and A.~Aspuru-Guzik, \textit{Strategies for quantum computing molecular energies using the unitary coupled cluster ansatz}, Quantum Sci.\ Technol.\ \textbf{4}, 014008 (2018).
+    \item A.~Anand \textit{et al.}, \textit{A quantum computing view on unitary coupled cluster theory}, Chem.\ Soc.\ Rev.\ \textbf{51}, 1659 (2022).
+    \item F.~A.~Evangelista, G.~K.-L.~Chan and G.~E.~Scuseria, \textit{Exact parameterization of fermionic wave functions via unitary coupled cluster theory}, J.\ Chem.\ Phys.\ \textbf{151}, 244112 (2019).
+    \item H.~R.~Grimsley, D.~Claudino, S.~E.~Economou, E.~Barnes and N.~J.~Mayhall, \textit{Is the Trotterized UCCSD Ansatz Chemically Well-Defined?}, J.\ Chem.\ Theory Comput.\ \textbf{16}, 1 (2020).
+    \item R.~W.~Richardson, \textit{A restricted class of exact eigenstates of the pairing-force Hamiltonian}, Phys.\ Lett.\ \textbf{3}, 277 (1963); J.~Dukelsky, S.~Pittel and G.~Sierra, \textit{Colloquium: Exactly solvable Richardson--Gaudin models for many-body quantum systems}, Rev.\ Mod.\ Phys.\ \textbf{76}, 643 (2004).
+    \item D.~J.~Dean and M.~Hjorth-Jensen, \textit{Pairing in nuclear systems: from neutron stars to finite nuclei}, Rev.\ Mod.\ Phys.\ \textbf{75}, 607 (2003).
+    \item M.~Hjorth-Jensen, M.~P.~Lombardo and U.~van Kolck (eds.), \textit{An Advanced Course in Computational Nuclear Physics}, Lecture Notes in Physics \textbf{936}, Springer (2017).
+    \item T.~M.~Henderson, G.~E.~Scuseria, J.~Dukelsky, A.~Signoracci and T.~Duguet, \textit{Quasiparticle coupled cluster theory for pairing interactions}, Phys.\ Rev.\ C \textbf{89}, 054305 (2014).
+    \item P.~Cook, D.~Jammooa, M.~Hjorth-Jensen, D.~D.~Lee and D.~Lee, \textit{Parametric matrix models}, Nat.\ Commun.\ \textbf{16}, 5929 (2025).
+    \item J.~Lee, W.~J.~Huggins, M.~Head-Gordon and K.~B.~Whaley, \textit{Generalized unitary coupled cluster wave functions for quantum computation}, J.\ Chem.\ Theory Comput.\ \textbf{15}, 311 (2019).
+    \item H.~R.~Grimsley, S.~E.~Economou, E.~Barnes and N.~J.~Mayhall, \textit{An adaptive variational algorithm for exact molecular simulations on a quantum computer}, Nat.\ Commun.\ \textbf{10}, 3007 (2019).
+    \item A.~Khamoshi, F.~A.~Evangelista and G.~E.~Scuseria, \textit{Correlating AGP on a quantum computer}, Quantum Sci.\ Technol.\ \textbf{6}, 014004 (2021).
+    \item I.~Stetcu, A.~Baroni and J.~Carlson, \textit{Variational approaches to constructing the many-body nuclear ground state for quantum computing}, Phys.\ Rev.\ C \textbf{105}, 064308 (2022).
+    \item D.~Frame, R.~He, I.~Ipsen, D.~Lee, D.~Lee and E.~Rrapaj, \textit{Eigenvector continuation with subspace learning}, Phys.\ Rev.\ Lett.\ \textbf{121}, 032501 (2018); T.~Duguet, A.~Ekstr\"om, R.~J.~Furnstahl, S.~K\"onig and D.~Lee, \textit{Colloquium: Eigenvector continuation and projection-based emulators}, Rev.\ Mod.\ Phys.\ \textbf{96}, 031002 (2024).
+    \item M.~Schuld, V.~Bergholm, C.~Gogolin, J.~Izaac and N.~Killoran, \textit{Evaluating analytic gradients on quantum hardware}, Phys.\ Rev.\ A \textbf{99}, 032331 (2019).
+    \item M.~Hjorth-Jensen, \textit{Quantum Computing and Quantum Machine Learning}, lecture notes and codes,\\ \url{https://github.com/CompPhysics/QuantumComputingMachineLearning}.
+\end{enumerate}
+
+\end{document}
