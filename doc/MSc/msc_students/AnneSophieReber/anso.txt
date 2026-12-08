@@ -1,112 +1,51 @@
-Tilbakemelding avsnitt 2.3 og 2.4
+Ja. **Jeg ville i utgangspunktet ikke anbefalt å sette av et ekstra testsett på bare 10–19 materialer her.** Korrekt gjennomført grouped nested cross-validation kan være hovedgrunnlaget for evalueringen. Men jeg ville sett nærmere på gruppeinndelingen og hva studenten faktisk ønsker å måle, før jeg godkjente oppsettet.
 
-Jeg syns dette ern bra start Anso.
+De ytre testfoldene har allerede rollen som testsett: De evaluerer hele fremgangsmåten, inkludert hyperparameterutvelgelsen i den indre løkken. Et ekstra «globalt» testsett er derfor ikke et nødvendig siste trinn. Resultatet er et estimat av ytelsen til **trenings- og modellvalgsprosedyren**, ikke en separat måling av én endelig modell trent på alle data. [scikit-learn 1.9.1 documentation](https://scikit-learn.org/stable/auto_examples/model_selection/plot_nested_cross_validation_iris.html?utm_source=chatgpt.com)
 
-Disse to avsnitta, 2.3 og 2.4, inneholder de riktige hovedtemaene for ei oppgave
-som kombinerer tetthetsfunksjonalteori med maskinlæring,
-men de trenger noen revisjoner i nåværende form. Hovedproblemet er ikke
-ambisjonsnivået, men at flere sentrale påstander trenger en viss revisjon. Avsnitta
-fremstår foreløpig mer som arbeidsnotater enn som ferdige
-teorikapitler på masternivå. Du bør derfor revidere disse avsnitta  betydelig før
-metodene og resultatene vurderes på grunnlag av dem.
+Jeg ville særlig fremhevet følgende:
 
-### Seksjon 2.3: Tetthetsfunksjonalteori
+1. **Det foreslåtte testsettet og den grupperte evalueringen undersøker forskjellige spørsmål.**
 
-Seksjonen har en fornuftig overordnet struktur:
-mangelegeme-Schrödingerligningen, Born–Oppenheimer-approksimasjonen,
-Hartree–Fock, variasjonsprinsippet, Hohenberg–Kohn-teoremene,
-Kohn–Sham-ligningene og selvkonsistente beregninger. Flere viktige
-presiseringer er imidlertid nødvendige.
+   Hvis studenten legger noen SiC-, C- og Si-materialer i testsettet, mens andre fra de samme kjemiske gruppene inngår i treningen, undersøkes hovedsakelig generalisering *innenfor kjente grupper*. Å holde en hel kjemisk gruppe utenfor treningen undersøker overføring *til en gruppe modellen ikke har sett*.
 
-- Påstanden om at DFT kan beregne «alle materialegenskaper» fra en grunntilstandsberegning er (for en som ikke er en midlere felt afezionado) vel i det sterkeste laget. DFY, og familien av midlere felt metoder er som kjøkknredskaper og fungerer som input til mer avanserte mange-legem metoder. DFT er i prinsippet eksakt for grunntilstandsobservabler, men optiske, spektroskopiske og eksiterte egenskaper krever ofte tidsavhengig DFT, mangelegememetoder eller ytterligere approksimasjoner.
-- Grunntilstanden betyr ikke ganske enkelt «null temperatur og ingen tidsvariasjon». Den er den laveste energitilstanden og en stasjonær tilstand. Det finnes også DFT-formuleringer for endelig temperatur.
-- Ligning (2.3) bør kontrolleres nøye med hensyn til fortegn, faktorer på \(1/2\), summeringsindekser og enheter. Teksten ser ut til å blande SI-notasjon og atomære enheter, og de kinetiske leddene er ikke skrevet konsekvent.
-- Forklaringen av Born–Oppenheimer-approksimasjonen trenger litt flere ord og kanskje noe mer diskusjon. Det bør presiseres hva som neglisjeres, hva som blir igjen i den elektroniske Hamilton-operatoren, og at kjernenes innbyrdes frastøtning beholdes som et posisjonsavhengig ledd.
-- Produktbølgefunksjonen i ligning (2.6) er Hartree-approksimasjonen, ikke Hartree–Fock. Hartree–Fock inkluderer utveksling gjennom en antisymmetrisk Slater-determinant, men neglisjerer elektronkorrelasjon.
-- Teksten omtaler «det første Kohn–Sham-teoremet». Det riktige er Hohenberg–Kohn-teoremene. Kohn–Sham-teorien innfører et hjelpesystem av ikke-vekselvirkende elektroner og orbitaler som hovedsakelig har en beregningsmessig funksjon, mens tettheten er fysisk.
-- Utvekslings-korrelasjonsfunksjonalet bør skrives mer presist. Det kan være nyttig å innføre
-  \[
-  E[n]=T_s[n]+E_{\mathrm H}[n]+E_{\mathrm{ext}}[n]+E_{\mathrm{xc}}[n],
-  \]
-  og definere hvert ledd eksplisitt.
-- Kohn–Sham-ligningen bør angi det fullstendige effektive potensialet \(v_{\mathrm{eff}}=v_{\mathrm{ext}}+v_{\mathrm H}+v_{\mathrm{xc}}\), samt tydelig spesifisere om atomære enheter brukes. Spinnindekser eller okkupasjonstall bør inkluderes der det er relevant.
-- «DFT er eksakt» må kvalifiseres: den formelle teorien er eksakt dersom det eksakte utvekslings-korrelasjonsfunksjonalet er kjent; praktiske beregninger er approksimative. Begrensningsdelen bør minst omtale LDA/GGA/hybridfunksjonaler, underestimering av båndgap, selvvekselvirkningsfeil, dispersjonskrefter, sterkt korrelerte systemer og avhengighet av pseudopotensialer, basissett, \(k\)-punktsampling og konvergenskriterier.
-- Den beregningsmessige delen bør beskrive den selvkonsistente felt-sløyfen mer presist, inkludert tetthetsblanding, konvergenskriterier og at konvergens ikke nødvendigvis innebærer at man har funnet den globale grunntilstanden.
+   Begge spørsmålene kan være relevante, men resultatene kan ikke uten videre omtales som samme type «accuracy». Dersom målet er å finne egnede materialer i nye kjemiske grupper, er den grupperte evalueringen mer relevant. Dette skillet behandles konkret for materialvitenskap i [MatFold-artikkelen av Witman og Schindler](https://doi.org/10.1039/D4DD00250D). [pubs.rsc.org](https://pubs.rsc.org/en/content/articlehtml/2025/dd/d4dd00250d?utm_source=chatgpt.com)
 
+   Et testsett på 10 materialer gir dessuten et utslag på **10 prosentpoeng per feilklassifisering**; med 19 materialer er utslaget omtrent **5,3 prosentpoeng**. Det vil gi et grovt estimat samtidig som treningsgrunnlaget reduseres.
 
-### Seksjon 2.4: Maskinlæring
+2. **Behandlingen av «unsuitable» bør undersøkes nærmere.**
 
-Seksjonen gir en nyttig innføring i nevrale nettverk,
-datasettoppdeling, optimering, PCA, LDA, ANOVA og
-autoenkodere. Samtidig er det noen  
-litt uferdige notater og statistiske påstander som bør korrigeres.
+   Studenten skriver at alle unsuitable-materialer har gruppe-ID −1, men samtidig fordeles mellom foldene. Ordinær `GroupKFold` vil holde alle observasjoner med samme gruppe-ID samlet. Beskrivelsen innebærer derfor enten et spesialtilpasset oppsett eller at gruppe-ID-ene brukes annerledes enn i standardmetoden. [scikit-learn 1.9.1 documentation](https://scikit-learn.org/stable/modules/cross_validation?utm_source=chatgpt.com)
 
-Definisjonen av maskinlæring bør gjøres mer presis og mindre
-antropomorf. Et nevralt nettverk kan introduseres som en parametrisk
-funksjon \(f_\theta(x)\) som trenes ved å minimere en bestemt
-tapsfunksjon. Notasjonen \(f^*(x,\theta)=y^*\) er forvirrende, siden
-\(f^*\) vanligvis betegner den optimale funksjonen, mens \(\theta\)
-betegner parametrene.
+   Et spesialtilpasset oppsett kan være forsvarlig, men **klassetilhørighet og gruppetilhørighet bør skilles tydelig**. «Suitable/unsuitable» er målvariabelen; gruppene bør beskrive relevant kjemisk eller strukturell tilhørighet.
 
-Flere ligninger bør korrigeres:
+   Hvis hensikten er å teste på en usett kjemisk sammensetning, må eksempelvis *alle* SiC-eksempler holdes utenfor treningen når SiC testes, også eventuelle unsuitable SiC-eksempler. Tilsvarende må nært beslektede strukturer eller gjentatte beregninger håndteres konsekvent.
 
-- Uttrykket for binær kryssentropi har inkonsistente variabler og mangler middelverdi. Det bør for eksempel skrives
-  \[
-  L=-\frac1N\sum_i [y_i\log p_i+(1-y_i)\log(1-p_i)].
-  \]
-- Gradient descent bør skrives som en oppdatering av modellparametrene,
-  \[
-  \theta_{k+1}=\theta_k-\eta\nabla_\theta L(\theta_k),
-  \]
-  ikke som en gradient med hensyn på input \(x\).
-- «ADAM» bør kort defineres som en adaptiv optimeringsalgoritme basert på første- og andreordens moment.
-- Avsnittet om backpropagation er uferdig og bør enten fullføres med ett kort, konkret eksempel eller fjernes.
-- Underfitting skyldes ikke bare for få trenings-epoker. Det kan også skyldes for liten modellkapasitet, dårlige trekk, for sterk regularisering eller optimeringsproblemer. Overfitting bør diskuteres ved hjelp av trenings- og valideringskurver samt passende regularisering eller tidlig stopp.
+   Hvis bare suitable-gruppene holdes utenfor, mens unsuitable-eksemplene trekkes tilfeldig, tester man mer avgrenset: **nye suitable-grupper mot en kjent bakgrunn av unsuitable-materialer**. Det kan være et relevant spørsmål, men må beskrives slik. Sammenslåingen av AlN, GaN og AlAs bør også begrunnes faglig.
 
-Diskusjonen av oppdeling av data er særlig viktig i dette
-prosjektet. Parametrene for standardisering må bestemmes utelukkende
-fra treningssettet. Du bør også diskutere ubalanserte
-klasser, stratifikasjon, duplikater eller nesten identiske materialer,
-samt mulig lekkasje mellom kjemisk nært beslektede strukturer. En
-tilfeldig oppdeling kan gi for optimistiske resultater dersom
-strukturelt like forbindelser finnes både i trenings- og
-testsettet. En gruppebasert eller sammensetningsbevisst oppdeling kan
-være mer vitenskapelig informativ.
+3. **Den indre løkken og resten av modellutviklingen må være riktig avgrenset.**
 
-PCA-delen har dimensjonsmessige inkonsistenser. Orienteringen til
-designmatrisen må fastsettes én gang, for eksempel observasjoner i
-rader og egenskaper i kolonner—og deretter brukes
-konsekvent. Kovariansmatrisen bør inneholde faktoren \(1/(N-1)\), og
-hovedkomponentene bør defineres gjennom en egenverdidekomponering
-eller singulærverdidekomponering. Rekonstruksjonsligningene bør
-skrives om i samsvar med dette.
+   «Standard inner loop tuning» er litt uklart. For målet om generalisering til nye grupper ville jeg normalt brukt en tilsvarende gruppeinndeling i den indre løkken. Med fire ytre grupper vil det bare være tre igjen til indre validering, noe som begrenser hvor omfattende og stabil hyperparametertuningen kan være.
 
-Diskusjonen av LDA og ANOVA bør også revideres. LDA er ikke bare en
-metode for å maksimere varians; den maksimerer forholdet mellom
-mellomklasse- og innenklasse-spredning, vanligvis gjennom et
-generalisert egenverdiproblem og en samlet kovariansmatrise. For ANOVA
-er \(F>1\) alene ikke tilstrekkelig til å vise en meningsfull
-forskjell; frihetsgrader, en \(F\)-test og en \(p\)-verdi eller et
-konfidensintervall er nødvendig. Når det bare er to grupper, bør
-sammenhengen med to-utvalgs-\(t\)-testen nevnes. Kosinuslikheten
-ligger generelt i intervallet \([-1,1]\), ikke \([0,1]\), og
-ortogonalitet innebærer ikke generelt lineær uavhengighet for en hel
-samling vektorer.
+   Skalering, imputering, PCA og eventuell feature selection må tilpasses på treningsdelen i hver splitt. Å gjøre dette på hele datasettet før kryssvalidering kan gi informasjonslekkasje. [scikit-learn 1.9.1 documentation](https://scikit-learn.org/stable/common_pitfalls.html?utm_source=chatgpt.com)
 
-Til slutt bør delen om autoenkodere forklare enkoder, latent
-representasjon, dekoder, rekonstruksjonstap og betydningen av latent
-dimensjon. Overgangen fra PCA og autoenkodere til den binære
-klassifikatoren bør tydelig angi hvilket formål hver metode har,
-hvilke input-egenskaper som brukes, og hvordan ytelsen evalueres. Som
-et minimum bør nøyaktighet rapporteres sammen med presisjon,
-sensitivitet, F1-skår, ROC-AUC eller PR-AUC, samt usikkerhet eller
-variasjon over gjentatte datasettoppdelinger.
+   Dessuten: Dersom studenten gjentatte ganger bruker de ytre resultatene til å velge features, modelltype eller terskel, blir også disse resultatene del av modellutviklingen. Valg som skal inngå i den evaluerte prosedyren, bør derfor gjøres i den indre løkken. Et testsett som trekkes ut *etter* slik utvikling på hele datasettet, blir ikke automatisk en uberørt kontroll. [jmlr.org](https://jmlr.org/papers/v11/cawley10a.html?utm_source=chatgpt.com)
 
-Samlet sett er den konseptuelle planen passende, 
-men jeg syns begge seksjonene krever en litt mer grundig teknisk gjennomgang. Du bør også tenke 
-på ei tettere kopling til beregningene som faktisk utføres senere i
-oppgava.
+4. **Fire grupper og tre seeds gir begrenset informasjon om usikkerheten.**
 
+   Nye seeds gir ikke nye uavhengige kjemiske grupper. De kan vise følsomhet for initialisering eller uttrekk av unsuitable-materialer, men kan ikke alene underbygge et presist konfidensintervall for generalisering til nye materialfamilier.
 
-Alt for nå, håper det ikke er for mye, men du er på god veg. Lykke til videre.
-Morten
+   Jeg ville vist resultatene for hver holdt-utenfor-gruppe og beskrevet variasjonen mellom seeds separat. Standardavvik mellom foldene, eller standardfeil beregnet som om foldene var uavhengige, er ikke et pålitelig mål på samlet usikkerhet. Dette er særlig problematisk ved små datasett. [arxiv.org](https://arxiv.org/abs/1706.07581?utm_source=chatgpt.com)
+
+5. **Rapporteringen bør vise mer enn én accuracy.**
+
+   Jeg ville anbefalt antall riktige og feilaktige prediksjoner, recall for suitable-materialer, spesifisitet for unsuitable-materialer og balanced accuracy. Hvis «accuracy for materialgruppen» beregnes bare på suitable-eksemplene, er dette faktisk **recall for den gruppen**, ikke samlet klassifikasjonsnøyaktighet.
+
+   Gruppestørrelsene 25, 12, 4 og 5 gjør også vektingen viktig: Et gjennomsnitt over materialer gir SiC stor innflytelse, mens et likt vektet gjennomsnitt over grupper gir hver gruppe samme betydning. Jeg ville rapportert begge med tydelig forklaring. Et kunstig 50/50-testsett sier dessuten ikke direkte hvor stor andel av modellens foreslåtte kandidater som vil være suitable ved praktisk screening.
+
+Et mulig kort svar til studenten er:
+
+> Jeg synes ikke du trenger å sette av et ekstra globalt testsett med så få materialer. De ytre testfoldene i nested cross-validation kan brukes som hovedgrunnlag for evalueringen, så lenge de ikke brukes til modellvalg eller tuning.
+>
+> Først ville jeg imidlertid kontrollert gruppeinndelingen, særlig hvordan unsuitable-materialene fordeles, og om den indre løkken også respekterer gruppene. Vi må være tydelige på om vi tester nye eksempler fra kjente kjemiske grupper eller generalisering til nye grupper. Testsettet du foreslår, undersøker først og fremst det første.
+>
+> Jeg ville prioritert resultater per gruppe, relevante klassifikasjonsmål og en ærlig diskusjon av usikkerheten. Etter evalueringen kan du tune modellen med gruppert kryssvalidering på hele datasettet og deretter trene sluttmodellen på alle data. Dersom vi senere får nye, uavhengige materialer, vil disse være særlig verdifulle for en ekstern test.
